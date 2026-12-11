@@ -1,6 +1,7 @@
 package com.QuantPlatformApplication.QuantPlatformApplication.service.quotes;
 
 import com.fasterxml.jackson.core.JsonToken;
+import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 
@@ -20,12 +21,12 @@ record BookQuote(long id, long eventMs, double bid, double bidSize, double ask, 
                 switch (field) {
                     case "e" -> book = "bookTicker".equals(in.getValueAsString());
                     case "s" -> symbol = SYMBOL.equals(in.getValueAsString());
-                    case "u" -> id = in.getValueAsLong();
-                    case "E" -> event = in.getValueAsLong();
-                    case "b" -> bid = in.getValueAsDouble();
-                    case "B" -> bidSize = in.getValueAsDouble();
-                    case "a" -> ask = in.getValueAsDouble();
-                    case "A" -> askSize = in.getValueAsDouble();
+                    case "u" -> id = integer(in);
+                    case "E" -> event = integer(in);
+                    case "b" -> bid = decimal(in);
+                    case "B" -> bidSize = decimal(in);
+                    case "a" -> ask = decimal(in);
+                    case "A" -> askSize = decimal(in);
                     default -> in.skipChildren();
                 }
             }
@@ -35,9 +36,24 @@ record BookQuote(long id, long eventMs, double bid, double bidSize, double ask, 
         }
     }
 
+    private static long integer(JsonParser parser) throws IOException {
+        if (parser.hasToken(JsonToken.VALUE_NUMBER_INT)) return parser.getLongValue();
+        if (parser.hasToken(JsonToken.VALUE_STRING)) return Long.parseLong(parser.getText());
+        throw new IOException("Invalid quote identifier or timestamp");
+    }
+
+    private static double decimal(JsonParser parser) throws IOException {
+        if (parser.currentToken().isNumeric() || parser.hasToken(JsonToken.VALUE_STRING))
+            return parser.getValueAsDouble();
+        throw new IOException("Invalid quote price or size");
+    }
+
     boolean usable(long nowMs) {
-        return id > 0 && eventMs > 0 && eventMs <= nowMs + 100 && eventMs >= nowMs - MAX_AGE_MS
-            && bid > 0 && ask > bid && bidSize > 0 && askSize > 0
+        return validBook() && eventMs <= nowMs + 100 && eventMs >= nowMs - MAX_AGE_MS;
+    }
+
+    boolean validBook() {
+        return id > 0 && eventMs > 0 && bid > 0 && ask > bid && bidSize > 0 && askSize > 0
             && Double.isFinite(ask) && Double.isFinite(bidSize + askSize);
     }
 

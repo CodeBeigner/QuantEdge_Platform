@@ -22,6 +22,7 @@ public class QuoteSession {
     private final long[] decisionNs = new long[2048];
     private int samples, cursor;
     private long received, rejected, evaluated, fills, lastArrivalLag, lastId, lastEvent, lastActionNs, lastCommitUs;
+    private long invalid, stale, future, outOfOrder;
     private boolean armed, connected, recovered;
     private TradeLog position;
     private double stopBid, targetBid, openSize;
@@ -90,14 +91,23 @@ public class QuoteSession {
         BookQuote q;
         try {
             q = BookQuote.parse(mapper, raw);
-        } catch (IOException | RuntimeException invalid) {
+        } catch (IOException | RuntimeException malformed) {
+            invalid++;
             reject();
             return;
         }
-        if (!q.usable(now) || q.id() <= lastId || q.eventMs() < lastEvent) {
-            reject();
+        if (!q.validBook()) invalid++;
+        else if (q.eventMs() < now - BookQuote.MAX_AGE_MS) stale++;
+        else if (q.eventMs() > now + 100) future++;
+        else if (q.id() <= lastId || q.eventMs() < lastEvent) outOfOrder++;
+        else {
+            accept(q, receiptNs, now);
             return;
         }
+        reject();
+    }
+
+    private void accept(BookQuote q, long receiptNs, long now) {
         if (!connected || !recovered) return;
         if (lastEvent > 0 && q.eventMs() - lastEvent > BookQuote.MAX_AGE_MS) signal.reset();
         lastArrivalLag = now - q.eventMs();
@@ -158,7 +168,7 @@ public class QuoteSession {
 
     public record Status(boolean enabled, boolean armed, boolean openPosition, String feed, String message,
         long received, long rejected, long evaluated, long fills, Long arrivalLagMs, Long ageMs, Double bid, Double ask, Double imbalance,
-        Double p50Us, Double p99Us, Long lastCommitUs, boolean risingTrend, QuoteEvidence evidence, Double plannedRisk, Double plannedR) {}
+        Double p50Us, Double p99Us, Long lastCommitUs, boolean risingTrend, QuoteEvidence evidence, Double plannedRisk, Double plannedR, long stale, long future, long outOfOrder, long invalid) {}
 
     public synchronized Status status() {
         long now = System.currentTimeMillis();
@@ -170,7 +180,7 @@ public class QuoteSession {
             latest == null ? null : Math.max(0L, now - latest.eventMs()), fresh ? latest.bid() : null,
             fresh ? latest.ask() : null, fresh ? latest.imbalance() : null,
             percentile(sorted, .5), percentile(sorted, .99), lastCommitUs == 0 ? null : lastCommitUs, trend.rising(), evidence,
-            metadata("planned_loss"), metadata("planned_r"));
+            metadata("planned_loss"), metadata("planned_r"), stale, future, outOfOrder, invalid);
     }
 
     private Double metadata(String field) {

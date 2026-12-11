@@ -84,7 +84,14 @@ class QuoteSessionTest {
         session.receive("{}", System.nanoTime());
         session.receive(frame(13,now,10).replace("100.01","99"), System.nanoTime());
         session.receive(frame(14,now,10).replace("\"100\"", "\"NaN\""), System.nanoTime());
-        assertThat(session.status().rejected()).isEqualTo(6);
+        session.receive(frame(15,now,10).replace("\"b\":\"100\"", "\"b\":true"), System.nanoTime());
+        session.receive(frame(16,now,10).replace("\"u\":16", "\"u\":16.9"), System.nanoTime());
+        var status = session.status();
+        assertThat(status.rejected()).isEqualTo(8);
+        assertThat(status.invalid()).isEqualTo(5);
+        assertThat(status.stale()).isEqualTo(1);
+        assertThat(status.future()).isEqualTo(1);
+        assertThat(status.outOfOrder()).isEqualTo(1);
         assertThat(session.status().bid()).isNull();
         session.transport(false);
         assertThatThrownBy(() -> session.control(true)).isInstanceOf(ResponseStatusException.class);
