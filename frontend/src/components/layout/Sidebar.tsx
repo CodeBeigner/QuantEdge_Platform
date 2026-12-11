@@ -2,16 +2,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { MaterialIcon } from '@/components/ui/MaterialIcon';
 import { useAuthStore } from '@/stores/authStore';
 
-const navItems = [
-  { label: 'Dashboard', icon: 'dashboard', path: '/dashboard' },
-  { label: 'Trade', icon: 'candlestick_chart', path: '/trade' },
-  { label: 'Strategies', icon: 'psychology', path: '/strategies' },
-  { label: 'Backtest', icon: 'science', path: '/backtest' },
-  { label: 'Paper Trading', icon: 'candlestick_chart', path: '/paper-trading' },
-  { label: 'Trade Log', icon: 'menu_book', path: '/trade-log' },
-  { label: 'Risk', icon: 'shield', path: '/risk' },
-  { label: 'Settings', icon: 'settings', path: '/settings' },
-];
+import { navItems } from './navigation';
 
 interface SidebarProps {
   collapsed: boolean;
@@ -55,7 +46,7 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
           )}
         </div>
         {!collapsed && (
-          <button onClick={onToggle} className="btn-icon" style={{ flexShrink: 0 }}>
+          <button aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'} onClick={onToggle} className="btn-icon" style={{ flexShrink: 0 }}>
             <MaterialIcon name="menu" size={20} />
           </button>
         )}
@@ -148,7 +139,7 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
 
         {/* Expand toggle when collapsed */}
         {collapsed && (
-          <button onClick={onToggle} className="btn-icon" style={{ width: '100%', marginTop: '0.5rem', justifyContent: 'center' }}>
+          <button aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'} onClick={onToggle} className="btn-icon" style={{ width: '100%', marginTop: '0.5rem', justifyContent: 'center' }}>
             <MaterialIcon name="chevron_right" size={18} />
           </button>
         )}

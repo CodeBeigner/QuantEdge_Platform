@@ -38,7 +38,8 @@ function headers(withAuth = true): HeadersInit {
   return h;
 }
 
-async function request<T>(url: string, options: RequestInit = {}, retries = 3): Promise<T> {
+async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const retries = !options.method || options.method === 'GET' ? 3 : 1;
   let lastErr: Error | null = null;
   for (let attempt = 0; attempt < retries; attempt++) {
     try {
@@ -304,7 +305,7 @@ export const api = {
   linkDeltaAccount: (apiKey: string, apiSecret: string) =>
     request<DeltaPortfolio>(`${API_BASE}/account-links/delta`, {
       method: 'PUT', headers: headers(), body: JSON.stringify({ apiKey, apiSecret }),
-    }, 1),
+    }),
   unlinkDeltaAccount: () => del<void>('/account-links/delta'),
 
   // === Phase 1-4 APIs ===
@@ -351,7 +352,7 @@ export const api = {
     request<SystemVersion>(`${API_BASE}/system/version`, { headers: headers() }),
 
   getTradeLogs: () =>
-    request<TradeLog[]>(`${API_BASE}/trade-logs`, { headers: headers() }).catch(() => [] as TradeLog[]),
+    request<TradeLog[]>(`${API_BASE}/trade-logs`, { headers: headers() }),
 
   getTradeLog: (tradeId: string) =>
     request<TradeLog>(`${API_BASE}/trade-logs/${tradeId}`, { headers: headers() }),

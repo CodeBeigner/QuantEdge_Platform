@@ -59,3 +59,7 @@ Read the system paper ledger and its risk policy in both the scheduler and opera
 ## Require complete history for interactive backtests
 
 A cached partial range triggers a public-market fallback. A remaining gap blocks the result. An HTTP fixture replays 1,152 contiguous 15-minute bars and finishes at its $500 opening balance on a flat market. Separate tests verify that closed-trade P&L reconciles with final equity after fees and modeled funding, and that four-hour and hourly bars use UTC boundaries. The interactive simulator uses fixed-rate funding. The separate qualification pipeline uses historical rates.
+
+## Verify the workspace routes and error states
+
+The sidebar, command palette and narrow-screen navigation share ten destinations. Reads can retry transient network failures. A write with a lost response is sent once. On Apple M4 Pro, 14 cores and 48 GiB RAM, 22 isolated frontend tests covered route rendering, keyboard navigation, sign-in redirection, risk editing, delayed chart responses, data-service failures and backtest percentages. The tests use synthetic inputs and a simulated DOM. Visual rendering on the operator’s screen remains unverified.

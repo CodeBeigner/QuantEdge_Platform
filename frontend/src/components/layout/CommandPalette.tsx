@@ -2,12 +2,13 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MaterialIcon } from '@/components/ui/MaterialIcon';
 
+import { navItems } from './navigation';
+
 interface Action {
   id: string;
   label: string;
   section: string;
   icon: string;
-  shortcut?: string;
   onSelect: () => void;
 }
 
@@ -25,20 +26,9 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
   const nav = (path: string) => () => { navigate(path); onClose(); };
 
-  const actions: Action[] = [
-    { id: 'dashboard', label: 'Go to Trading Floor', section: 'Navigate', icon: 'dashboard', shortcut: 'G D', onSelect: nav('/dashboard') },
-    { id: 'market', label: 'Go to Market', section: 'Navigate', icon: 'trending_up', shortcut: 'G M', onSelect: nav('/market') },
-    { id: 'strategies', label: 'Go to Strategies', section: 'Navigate', icon: 'psychology', shortcut: 'G S', onSelect: nav('/strategies') },
-    { id: 'backtest', label: 'Go to Backtest', section: 'Navigate', icon: 'science', onSelect: nav('/backtest') },
-    { id: 'paper-trading', label: 'Go to Paper Trading', section: 'Navigate', icon: 'candlestick_chart', onSelect: nav('/paper-trading') },
-    { id: 'agents', label: 'Go to Agents', section: 'Navigate', icon: 'smart_toy', shortcut: 'G A', onSelect: nav('/agents') },
-    { id: 'ai-intel', label: 'Go to AI Intel', section: 'Navigate', icon: 'auto_awesome', onSelect: nav('/ai-intel') },
-    { id: 'orders', label: 'Go to Orders', section: 'Navigate', icon: 'receipt_long', shortcut: 'G O', onSelect: nav('/orders') },
-    { id: 'risk', label: 'Go to Risk', section: 'Navigate', icon: 'shield', shortcut: 'G R', onSelect: nav('/risk') },
-    { id: 'ml', label: 'Go to ML Models', section: 'Navigate', icon: 'model_training', onSelect: nav('/ml') },
-    { id: 'alerts', label: 'Go to Alerts', section: 'Navigate', icon: 'notification_important', onSelect: nav('/alerts') },
-    { id: 'settings', label: 'Go to Settings', section: 'Navigate', icon: 'settings', onSelect: nav('/settings') },
-  ];
+  const actions: Action[] = navItems.map(({ path, label, icon }) => ({
+    id: path, label, icon, section: 'Navigate', onSelect: nav(path),
+  }));
 
   const filtered = query.trim()
     ? actions.filter((a) =>
@@ -109,6 +99,7 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={handleKeyDown}
+          aria-label="Search commands and pages"
           placeholder="Search commands, pages..."
           style={{
             width: '100%', background: 'transparent', border: 'none',
@@ -158,17 +149,6 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
                     >
                       <MaterialIcon name={action.icon} size={18} style={{ color: 'var(--outline)' } as React.CSSProperties} />
                       <span>{action.label}</span>
-                      {action.shortcut && (
-                        <span style={{
-                          marginLeft: 'auto',
-                          fontFamily: 'var(--font-mono)', fontSize: '0.6875rem',
-                          color: 'var(--outline)',
-                          background: 'var(--surface-container-highest)',
-                          padding: '2px 6px',
-                        }}>
-                          {action.shortcut}
-                        </span>
-                      )}
                     </button>
                   );
                 })}

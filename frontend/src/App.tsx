@@ -1,12 +1,11 @@
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { lazy, Suspense, useState, useEffect } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useKeyboard } from '@/hooks/useKeyboard';
 import { Toaster } from 'sonner';
 
 import { useAuthStore } from '@/stores/authStore';
 import { useWebSocket } from '@/hooks/useWebSocket';
-import { api } from '@/services/api';
-import type { FirmProfile } from '@/types';
+import { navItems } from '@/components/layout/navigation';
 
 import Sidebar from '@/components/layout/Sidebar';
 import TopBar from '@/components/layout/TopBar';
@@ -29,8 +28,6 @@ const RiskDashboardPage = lazy(() => import('@/pages/RiskDashboardPage'));
 
 function AppLayout() {
   const { prices, connected } = useWebSocket();
-  const [, setFirm] = useState<FirmProfile | null>(null);
-  const [firmLoading, setFirmLoading] = useState(true);
   const [notifOpen, setNotifOpen] = useState(false);
   const [cmdPaletteOpen, setCmdPaletteOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -42,47 +39,16 @@ function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  useEffect(() => {
-    api.getFirm().then((f) => {
-      setFirm(f);
-      setFirmLoading(false);
-    }).catch(err => { console.error('Failed to fetch firm profile:', err); setFirmLoading(false); });
-  }, []);
-
-  if (firmLoading) {
-    return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--surface)' }}>
-        <div style={{ textAlign: 'center' }}>
-          <div style={{
-            width: 56, height: 56, margin: '0 auto 1rem',
-            background: 'linear-gradient(135deg, var(--primary), var(--primary-container))',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1.5rem',
-            color: 'var(--surface-container-lowest)',
-          }}>
-            Q
-          </div>
-          <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--outline)' }}>
-            Loading QuantEdge...
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div
-      style={{
-        display: 'grid',
-        gridTemplateColumns: sidebarCollapsed ? 'var(--sidebar-collapsed) 1fr' : 'var(--sidebar-width) 1fr',
-        gridTemplateRows: 'var(--ticker-height) var(--topbar-height) 1fr',
-        gridTemplateAreas: '"sidebar ticker" "sidebar topbar" "sidebar main"',
-        height: '100vh',
-        width: '100vw',
-        overflow: 'hidden',
-        transition: 'grid-template-columns 200ms ease-out',
-      }}
-    >
+    <div className={sidebarCollapsed ? 'workspace-shell collapsed' : 'workspace-shell'}>
+      <nav className="workspace-mobile-nav" aria-label="Workspace">
+        <label htmlFor="workspace-page">Workspace</label>
+        <select id="workspace-page" value={location.pathname} onChange={e => navigate(e.target.value)}>
+          {!navItems.some(item => item.path === location.pathname) && <option value={location.pathname}>Setup</option>}
+          {navItems.map(item => <option key={item.path} value={item.path}>{item.label}</option>)}
+        </select>
+        <button onClick={() => useAuthStore.getState().logout()}>Sign out</button>
+      </nav>
       <Sidebar collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(c => !c)} />
       <LiveTicker prices={prices} connected={connected} />
       <TopBar

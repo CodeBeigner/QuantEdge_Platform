@@ -46,6 +46,7 @@ public class TradeLogController {
     @GetMapping("/{tradeId}")
     public ResponseEntity<?> get(@PathVariable String tradeId) {
         return tradeLogRepo.findByTradeId(tradeId)
+            .filter(t -> Long.valueOf(SYSTEM_PAPER_USER_ID).equals(t.getUserId()))
             .<ResponseEntity<?>>map(tl -> ResponseEntity.ok(toDto(tl)))
             .orElse(ResponseEntity.notFound().build());
     }

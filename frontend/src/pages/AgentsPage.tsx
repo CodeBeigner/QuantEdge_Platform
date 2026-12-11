@@ -449,7 +449,7 @@ export default function AgentsPage() {
   const [chatAgent, setChatAgent] = useState<TradingAgent | null>(null);
   const [pipelineAgent, setPipelineAgent] = useState<TradingAgent | null>(null);
 
-  const { data: agents = [], isLoading } = useQuery<TradingAgent[]>({
+  const { data: agents = [], isLoading, isError, refetch } = useQuery<TradingAgent[]>({
     queryKey: ['agents'],
     queryFn: api.getAgents,
     refetchInterval: 10_000,
@@ -479,6 +479,7 @@ export default function AgentsPage() {
 
       {showCreate && <CreateAgentForm onClose={() => setShowCreate(false)} />}
 
+      {(startMut.isError || stopMut.isError) && <p role="alert">Agent state could not be changed.</p>}
       {/* Agent grid */}
       {isLoading ? (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4">
@@ -486,6 +487,8 @@ export default function AgentsPage() {
             <div key={i} className="h-64 skeleton" />
           ))}
         </div>
+      ) : isError ? (
+        <p role="alert">Agent list could not be loaded. <button onClick={() => refetch()}>Retry</button></p>
       ) : agents.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-[var(--outline)]">
           <MaterialIcon name="smart_toy" size={48} className="mb-3 opacity-40" />

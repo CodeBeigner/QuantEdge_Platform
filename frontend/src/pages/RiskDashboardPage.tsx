@@ -65,7 +65,7 @@ export default function RiskDashboardPage() {
       setBudget(b as unknown as Record<string, unknown>);
       setError(null);
     } catch (err) {
-      setError('Risk API unreachable — start with: python3 services/api.py');
+      setError('The optional portfolio risk service is unavailable. Paper account limits are available in Risk.');
     } finally {
       setLoading(false);
     }

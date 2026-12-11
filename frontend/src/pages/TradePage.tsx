@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   createChart,
@@ -63,6 +63,7 @@ function CandlestickChart({ symbol, timeframe }: { symbol: Symbol; timeframe: Ti
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const volumeSeriesRef = useRef<any>(null);
 
+  const [retryCount, setRetryCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -144,6 +145,8 @@ function CandlestickChart({ symbol, timeframe }: { symbol: Symbol; timeframe: Ti
     const fetchData = () => {
       setLoading(true);
       setError(null);
+      candleSeriesRef.current?.setData([]);
+      volumeSeriesRef.current?.setData([]);
 
       const binanceSymbol = toBinanceSymbol(symbol);
       const days = daysForTimeframe[timeframe];
@@ -188,48 +191,7 @@ function CandlestickChart({ symbol, timeframe }: { symbol: Symbol; timeframe: Ti
     fetchData();
 
     return () => { cancelled = true; };
-  }, [symbol, timeframe]);
-
-  const handleRetry = useCallback(() => {
-    // Trigger re-fetch by toggling a dummy state — instead we just re-run the effect
-    setError(null);
-    setLoading(true);
-    const binanceSymbol = toBinanceSymbol(symbol);
-    const days = daysForTimeframe[timeframe];
-
-    api.getCandles(binanceSymbol, timeframe, days)
-      .then((data) => {
-        if (!data || data.length === 0) {
-          setError('No candle data returned');
-          setLoading(false);
-          return;
-        }
-        candleSeriesRef.current?.setData(
-          data.map((d) => ({
-            time: d.time as Time,
-            open: d.open,
-            high: d.high,
-            low: d.low,
-            close: d.close,
-          }))
-        );
-        volumeSeriesRef.current?.setData(
-          data.map((d) => ({
-            time: d.time as Time,
-            value: d.volume,
-            color: d.close >= d.open
-              ? 'rgba(0, 228, 121, 0.3)'
-              : 'rgba(255, 180, 171, 0.3)',
-          }))
-        );
-        chartRef.current?.timeScale().fitContent();
-        setLoading(false);
-      })
-      .catch(() => {
-        setError('Chart data unavailable');
-        setLoading(false);
-      });
-  }, [symbol, timeframe]);
+  }, [symbol, timeframe, retryCount]);
 
   return (
     <div
@@ -258,7 +220,7 @@ function CandlestickChart({ symbol, timeframe }: { symbol: Symbol; timeframe: Ti
             {error}
           </span>
           <button
-            onClick={handleRetry}
+            onClick={() => setRetryCount(n => n + 1)}
             style={{
               padding: '6px 16px', border: '1px solid rgba(66, 71, 84, 0.4)', background: 'var(--surface-container-highest)',
               color: textPrimary, fontFamily: monoFont, fontSize: '0.75rem', cursor: 'pointer',
@@ -280,6 +242,9 @@ function OrderBook({ symbol }: { symbol: Symbol }) {
     queryKey: ['binance-depth', symbol], queryFn: () => api.getDepth(toBinanceSymbol(symbol)), refetchInterval: 5000, retry: 1,
   });
   if (query.isError || !query.data) return <p role="status" style={{padding: 12}}>{query.isError ? 'Market depth unavailable' : 'Loading order book…'}</p>;
+  if (!query.data.asks?.length || !query.data.bids?.length) {
+    return <p role="status" style={{padding: 12}}>Waiting for both sides of the order book.</p>;
+  }
   const book = { asks: levels(query.data.asks).reverse(), bids: levels(query.data.bids) };
   const maxTotal = Math.max(
     book.asks[0]?.total ?? 1,
@@ -385,7 +350,7 @@ export default function TradePage() {
   const [timeframe, setTimeframe] = useState<Timeframe>('1h');
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, height: 'calc(100vh - 130px)' }}>
+    <div className="market-workspace" style={{ display: 'flex', flexDirection: 'column', gap: 8, height: 'calc(100vh - 130px)' }}>
       {/* ── TOP: L-Shape Grid ── */}
       <div
         className="trade-grid"
@@ -525,9 +490,10 @@ export default function TradePage() {
           grid-template-columns: 1fr 320px;
         }
         @media (max-width: 768px) {
+          .market-workspace { height: auto !important; }
           .trade-grid {
             grid-template-columns: 1fr !important;
-            grid-template-rows: 400px auto auto !important;
+            grid-template-rows: 400px auto !important;
           }
         }
       `}</style>
