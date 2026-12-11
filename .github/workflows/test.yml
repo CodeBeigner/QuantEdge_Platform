@@ -1,39 +1,62 @@
-# .github/workflows/test.yml
-name: Run Tests
-
+name: Verify paper platform
 on:
-  push:
-    branches: [main, sanity-1]
   pull_request:
     branches: [main]
+  push:
+    branches: [main, sanity-1]
+
+permissions:
+  contents: read
 
 jobs:
-  backend-tests:
+  verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: qe_test
+          POSTGRES_PASSWORD: local-ci-only
+        ports: ['5432:5432']
+        options: --health-cmd="pg_isready -U qe_test -d postgres" --health-interval=5s --health-timeout=5s --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    env:
+      SPRING_PROFILES_ACTIVE: test
+      QUANTEDGE_SCHEDULING_ENABLED: 'false'
+      SPRING_DATASOURCE_URL: jdbc:postgresql://127.0.0.1:5432/postgres
+      SPRING_DATASOURCE_USERNAME: qe_test
+      SPRING_DATASOURCE_PASSWORD: local-ci-only
+      DATABASE_URL: postgresql://qe_test:local-ci-only@127.0.0.1:5432/postgres
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
+          distribution: temurin
           java-version: '21'
-          distribution: 'temurin'
-
-      - name: Cache Maven packages
-        uses: actions/cache@v4
-        with:
-          path: ~/.m2
-          key: ${{ runner.os }}-m2-${{ hashFiles('**/pom.xml') }}
-          restore-keys: ${{ runner.os }}-m2
-
-      - name: Run unit tests
+          cache: maven
+      - name: Run Java suite and apply migrations to the test database
         working-directory: QuantPlatformApplication
-        run: |
-          ./mvnw test -Dtest="CandleAggregatorTest,IndicatorCalculatorTest,TradeRiskEngineTest,EncryptionConfigTest,DeltaExchangeClientTest,SwingDetectorTest,TrendContinuationStrategyTest,MeanReversionStrategyTest,FundingSentimentStrategyTest,StrategyOrchestratorTest,TelegramBotServiceTest,AccountStateTrackerTest,FundingRateTrackerTest,MultiTimeFrameBacktestEngineTest" -pl .
-
-      - name: Upload test results
-        if: always()
-        uses: actions/upload-artifact@v4
+        run: ./mvnw --batch-mode test
+      - uses: actions/setup-python@v5
         with:
-          name: test-results
-          path: QuantPlatformApplication/target/surefire-reports/
+          python-version: '3.11'
+      - name: Install numerical and test dependencies
+        run: |
+          python -m pip install -r research/requirements.txt pandas==2.2.3 pytest==8.3.5 pytest-asyncio==0.25.3 fastapi==0.115.14 httpx==0.28.1 requests==2.32.4 psycopg2-binary==2.9.11 xgboost==2.1.4 lightgbm==4.6.0
+      - name: Run research, risk and ML tests
+        run: |
+          python -m pytest services/tests research/test_qualify.py
+          python -m pytest ml-service/tests
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.15.0'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build the dashboard
+        working-directory: frontend
+        run: npm ci && npm run build

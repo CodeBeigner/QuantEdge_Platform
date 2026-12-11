@@ -25,3 +25,7 @@ A PostgreSQL lifecycle test exposed a missing foreign-key owner for system paper
 ## Publish the failed candidate and keep the research lab separate
 
 The checksum-verified grid required 191 public archives, including eight daily mark files to recover 24 missing monthly rows. Two evaluations reproduced all financial results. On the 14-core Apple M4 Pro with 48 GiB RAM, the retained evaluation took 0.109 seconds after loading inputs, with nominal thermal state. Candidate Calmar was −0.096 versus 0.150 for holding. Worst simulated drawdown was 63.33%. Show the failure on the public dashboard and preserve the full evidence download. The authenticated agent lab no longer attaches a shared BTC backtest to an individual agent.
+
+## Run integrated verification in CI
+
+The previous workflow selected 14 Java classes. The new PR workflow starts PostgreSQL and Redis, runs the Java suite and migrations, tests the Python services and ML ingestion, and builds the dashboard. Local verification passed 142 Java tests, 234 service tests, 66 ML tests and three numerical regressions. A separate HTTP smoke check registered a temporary user, verified PAPER as the only broker, replayed 2,976 public BTC candles through the packaged app and read the paper ledger. That January 2024 manual replay returned 745 equity observations and zero trades. A DOM smoke test rendered the production bundle with both available and unavailable qualification evidence.
