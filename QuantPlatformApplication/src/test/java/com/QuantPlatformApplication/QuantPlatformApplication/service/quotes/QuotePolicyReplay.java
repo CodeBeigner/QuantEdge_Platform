@@ -18,6 +18,7 @@ public final class QuotePolicyReplay {
     private static final class Trial {
         final String name;
         final int latency;
+        final long holdMs;
         final QuoteSignal pressure;
         final QuoteTrend trend = new QuoteTrend();
         final Deque<Outcome> recent = new ArrayDeque<>();
@@ -26,7 +27,10 @@ public final class QuotePolicyReplay {
         String exit;
         QuoteRiskPlan plan;
         Trial(String name, double threshold, int latency) {
-            this.name=name; this.latency=latency; pressure=new QuoteSignal(threshold);
+            this(name,threshold,latency,QuoteRiskPlan.HOLD_MS);
+        }
+        Trial(String name, double threshold, int latency, long holdMs) {
+            this.name=name; this.latency=latency; this.holdMs=holdMs; pressure=new QuoteSignal(threshold);
         }
         void startDay() {
             if (plan != null) throw new IllegalStateException("Unclosed position");
@@ -49,7 +53,7 @@ public final class QuotePolicyReplay {
             if (t<start) return;
             if (plan!=null) {
                 if (exit==null) {
-                    exit=t>=stop ? "END" : QuoteRiskPlan.exitReason(q.bid(),plan.stop(),plan.target(),t-enteredAt,QuoteRiskPlan.HOLD_MS);
+                    exit=t>=stop ? "END" : QuoteRiskPlan.exitReason(q.bid(),plan.stop(),plan.target(),t-enteredAt,holdMs);
                     if (exit!=null) pendingAt=t+latency;
                 } else if (t>=pendingAt && q.bidSize()>=qty) {
                     double price=VenueFilters.fillPrice(q.bid(),TICK,false);
@@ -88,7 +92,8 @@ public final class QuotePolicyReplay {
 
     public static void main(String[] files) throws Exception {
         if(files.length==0)throw new IllegalArgumentException("Supply BTCUSDT daily bookTicker ZIP files");
-        var trials=List.of(new Trial("base",.65,120),new Trial("lower",.60,120),new Trial("higher",.70,120),
+        boolean horizonTest = Boolean.getBoolean("quote.holdout");
+        var trials=horizonTest ? List.of(new Trial("base",.65,120),new Trial("two_hour",.65,120,120*MINUTE)) : List.of(new Trial("base",.65,120),new Trial("lower",.60,120),new Trial("higher",.70,120),
             new Trial("delay",.65,360));
         double holdingBalance=500;
         for(String file:files) {
