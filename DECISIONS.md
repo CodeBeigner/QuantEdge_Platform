@@ -29,3 +29,9 @@ The checksum-verified grid required 191 public archives, including eight daily m
 ## Run integrated verification in CI
 
 The previous workflow selected 14 Java classes. The new PR workflow starts PostgreSQL and Redis, runs the Java suite and migrations, tests the Python services and ML ingestion, and builds the dashboard. Local verification passed 142 Java tests, 234 service tests, 66 ML tests and three numerical regressions. A separate HTTP smoke check registered a temporary user, verified PAPER as the only broker, replayed 2,976 public BTC candles through the packaged app and read the paper ledger. That January 2024 manual replay returned 745 equity observations and zero trades. A DOM smoke test rendered the production bundle with both available and unavailable qualification evidence.
+
+## Isolate Delta India account links from order routing
+
+Wallet and margined-position reads use two signed GET requests. Store verified account links by authenticated user and environment in a table the execution adapters cannot access. The viewer is disabled by default, defaults to testnet when enabled, and requires its own 32-byte encryption key. The PostgreSQL and HTTP integration fixture verified decimal balances, empty positions, two-user isolation, encrypted storage, denied reads, preservation of a previous link, unlinking and anonymous denial. The Java suite passed 144 tests on Apple M4 Pro, 14 cores, 48 GiB RAM. No real Delta account was contacted.
+
+Delta's account tool documentation describes wallet and position access with Read Data. Its REST troubleshooting page assigns Trading permission to those reads. Surface refusals, and keep order placement out of the viewer. Broker-hosted sign-in for independent apps remains unverified. [Account permissions](https://mcp.delta.exchange/docs/tools/account) · [REST authentication](https://docs.delta.exchange/#authentication)

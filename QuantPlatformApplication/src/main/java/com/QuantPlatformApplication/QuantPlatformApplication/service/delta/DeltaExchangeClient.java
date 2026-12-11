@@ -38,7 +38,7 @@ public class DeltaExchangeClient {
         return testnet ? config.getTestnetBaseUrl() : config.getProductionBaseUrl();
     }
 
-    public String generateSignature(String method, String timestamp, String path,
+    public static String generateSignature(String method, String timestamp, String path,
                                      String queryString, String body, String apiSecret) {
         try {
             String payload = method + timestamp + path + queryString + body;

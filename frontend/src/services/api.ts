@@ -6,6 +6,16 @@ import type {
 } from '@/types';
 import type { PaperMetricsResponse, PaperTrade } from '@/types/paperTrading';
 
+export interface DeltaAccountStatus {
+  environment: 'disabled' | 'testnet' | 'production';
+  linked: boolean;
+}
+export interface DeltaPortfolio {
+  observedAt: string;
+  balances: { asset: string | null; total: string | null; available: string | null }[];
+  positions: { product: string | null; contracts: string | null; entryPrice: string | null }[];
+}
+
 const API_BASE = '/api/v1';
 
 class ApiError extends Error {
@@ -288,6 +298,14 @@ export const api = {
   // Strategy Auto-Generation
   autoGenerateStrategy: (symbol: string) =>
     post<Record<string, unknown>>(`/strategies/auto-generate?symbol=${symbol}`),
+
+  deltaAccountStatus: () => get<DeltaAccountStatus>('/account-links/delta'),
+  deltaPortfolio: () => get<DeltaPortfolio>('/account-links/delta/portfolio'),
+  linkDeltaAccount: (apiKey: string, apiSecret: string) =>
+    request<DeltaPortfolio>(`${API_BASE}/account-links/delta`, {
+      method: 'PUT', headers: headers(), body: JSON.stringify({ apiKey, apiSecret }),
+    }, 1),
+  unlinkDeltaAccount: () => del<void>('/account-links/delta'),
 
   // === Phase 1-4 APIs ===
 
