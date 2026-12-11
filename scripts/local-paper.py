@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import secrets
 import signal
+import shutil
 import socket
 import subprocess
 import sys
@@ -56,7 +57,9 @@ def run(args):
         except BlockingIOError:
             raise RuntimeError("The local paper workspace is already running")
         (STATE / "stop-request").unlink(missing_ok=True)
-        start(args)
+        TMP.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="paper-release-", dir=TMP) as release:
+            start(args, Path(release))
 
 
 def request_stop():
@@ -87,14 +90,16 @@ def set_entries(allowed):
     print("New paper entries allowed." if allowed else "New paper entries paused. Open-position monitoring continues.")
 
 
-def start(args):
+def start(args, release):
     pg = one(".tmp/tools/pg/bin/postgres").parent
     redis = one(".tmp/tools/redis-*/src/redis-server")
     java = one(".tmp/tools/jdk/Contents/Home/bin/java")
     node = one(".tmp/tools/node-*/bin/node")
     vite = one("frontend/node_modules/vite/bin/vite.js")
-    jar = one("QuantPlatformApplication/target/*.jar")
-    one("frontend/dist/index.html")
+    jar = release / "application.jar"
+    shutil.copyfile(one("QuantPlatformApplication/target/*.jar"), jar)
+    dist = release / "dist"
+    shutil.copytree(one("frontend/dist/index.html").parent, dist)
     for port in PORTS.values():
         with socket.socket() as probe:
             try:
@@ -174,7 +179,7 @@ def start(args):
             "QUANTEDGE_PAPER_QUOTES_ENABLED": "true", "QUANTEDGE_PAPER_LOCALOPERATOR": "true", "QUANTEDGE_LIVEEXECUTION_ENABLED": "false", **account_settings,
         })
         wait_for(api, "api", lambda: http_ready(PORTS["api"], "/actuator/health"))
-        ui = launch("ui", [node, vite, "preview", "--host", "127.0.0.1", "--port", str(PORTS["ui"]), "--strictPort"],
+        ui = launch("ui", [node, vite, "preview", "--outDir", str(dist), "--host", "127.0.0.1", "--port", str(PORTS["ui"]), "--strictPort"],
                     {"VITE_BACKEND_URL": f"http://127.0.0.1:{PORTS['api']}", "QUANTEDGE_LOCAL_PAPER": "true"},
                     ROOT / "frontend")
         wait_for(ui, "ui", lambda: http_ready(PORTS["ui"], "/actuator/health"))
