@@ -126,10 +126,15 @@ it('distinguishes an empty paper observation window from measured performance', 
 
 it('starts and stops a paper session once per operator click', async () => {
   replies.set('/api/v1/paper/quote-session', { enabled: true, armed: false, feed: 'Receiving',
-    evaluated: 0, rejected: 0, bid: 100, ask: 100.01, openPosition: false });
+    evaluated: 0, rejected: 0, bid: 100, ask: 100.01, openPosition: false, risingTrend: true,
+    plannedRisk: null, plannedR: null, evidence: { closed: 10, wins: 4, nextTargetR: 3, winLower95: .17, netPnl: -1, sumR: -1 } });
   await open('/paper-trading');
   const button = () => host.querySelector<HTMLButtonElement>('.quote-control')!;
   await until(() => expect(button()?.disabled).toBe(false));
+  expect(content()).toContain('4 / 10');
+  expect(content()).toContain('60% goal missed');
+  expect(content()).toContain('3.0R');
+  expect(content()).toContain('≤ 0.25%');
   await click(button());
   await until(() => expect(button().textContent).toContain('Stop paper trading'));
   await click(button());

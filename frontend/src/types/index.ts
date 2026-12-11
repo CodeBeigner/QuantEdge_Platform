@@ -283,8 +283,9 @@ export interface TradeLog {
   takeProfitPrice: number;
   positionSize: number;
   effectiveLeverage: number;
-  confidence: number;
+  confidence: number | null;
   explanation: {
+    planned_r?: number;
     bias?: string;
     zone?: string;
     entryTrigger?: string;
@@ -293,7 +294,8 @@ export interface TradeLog {
     lesson?: string;
   };
   outcome?: {
-    result: 'WIN' | 'LOSS';
+    result: 'WIN' | 'LOSS' | 'FLAT';
+    exitReason?: string;
     pnl: number;
     rMultiple: number;
     exitPrice: number;

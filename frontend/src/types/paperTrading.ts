@@ -36,7 +36,7 @@ export interface PaperTrade {
   takeProfitPrice: number;
   positionSize: number;
   effectiveLeverage: number;
-  confidence: number;
+  confidence: number | null;
   explanation: Record<string, unknown>;
   outcome: Record<string, unknown> | null;
   status: 'OPEN' | 'CLOSED';
@@ -62,4 +62,12 @@ export interface QuoteSessionStatus {
   p50Us: number | null;
   p99Us: number | null;
   lastCommitUs: number | null;
+  risingTrend: boolean;
+  stale: number;
+  invalid: number;
+  outOfOrder: number;
+  future: number;
+  evidence: { closed: number; wins: number; netPnl: number; sumR: number; nextTargetR: number; winLower95: number | null } | null;
+  plannedRisk: number | null;
+  plannedR: number | null;
 }

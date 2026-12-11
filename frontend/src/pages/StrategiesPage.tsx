@@ -1,3 +1,4 @@
+import { confidencePercent, plannedRiskReward } from '@/services/tradeRisk'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Check,
@@ -63,13 +64,7 @@ function formatTime(iso: string): string {
   }
 }
 
-function riskReward(log: TradeLog): string {
-  if (!log.entryPrice || !log.stopLossPrice || !log.takeProfitPrice) return '\u2014'
-  const risk = Math.abs(log.entryPrice - log.stopLossPrice)
-  if (risk === 0) return '\u2014'
-  const reward = Math.abs(log.takeProfitPrice - log.entryPrice)
-  return `1:${(reward / risk).toFixed(1)}`
-}
+
 
 function statusIcon(status: TradeLog['status']) {
   switch (status) {
@@ -430,16 +425,14 @@ export function StrategiesPage() {
                 <tbody>
                   {filteredLogs.map((log) => {
                     const isExpanded = expandedRowId === log.tradeId
-                    const confidencePct = (log.confidence >= 0 && log.confidence <= 1)
-                      ? log.confidence * 100
-                      : log.confidence
+                    const confidencePct = confidencePercent(log)
                     return (
                       <ExpandableRow
                         key={log.tradeId}
                         log={log}
                         isExpanded={isExpanded}
                         confidencePct={confidencePct}
-                        rr={riskReward(log)}
+                        rr={plannedRiskReward(log)}
                         onToggle={() => setExpandedRowId(isExpanded ? null : log.tradeId)}
                       />
                     )
@@ -465,7 +458,7 @@ function ExpandableRow({
 }: {
   log: TradeLog
   isExpanded: boolean
-  confidencePct: number
+  confidencePct: number | null
   rr: string
   onToggle: () => void
 }) {
@@ -523,13 +516,13 @@ function ExpandableRow({
                 style={{
                   height: '100%',
                   borderRadius: 2,
-                  width: `${Math.min(100, Math.max(0, confidencePct))}%`,
+                  width: `${Math.min(100, Math.max(0, confidencePct ?? 0))}%`,
                   background: 'var(--primary)',
                 }}
               />
             </div>
             <span style={{ fontSize: 11, fontFamily: 'var(--font-mono)', color: 'var(--on-surface-variant)' }}>
-              {confidencePct.toFixed(0)}%
+              {confidencePct == null ? '—' : confidencePct.toFixed(0) + '%'}
             </span>
           </div>
         </td>
