@@ -55,3 +55,7 @@ The rolling paper monitor now annualizes daily realized equity returns over comp
 ## Share one policy across paper controls and scheduler
 
 Read the system paper ledger and its risk policy in both the scheduler and operator views. A saved 2.5% limit round-trips as 0.025. Tests verify that an out-of-range update is rejected, a blank workspace reports its $500 initial equity, and the scheduler reads the saved mode and limits. Local writes are restricted to the first registered account on the loopback launcher or an administrator. Personal preference rows remain intact.
+
+## Require complete history for interactive backtests
+
+A cached partial range triggers a public-market fallback. A remaining gap blocks the result. An HTTP fixture replays 1,152 contiguous 15-minute bars and finishes at its $500 opening balance on a flat market. Separate tests verify that closed-trade P&L reconciles with final equity after fees and modeled funding, and that four-hour and hourly bars use UTC boundaries. The interactive simulator uses fixed-rate funding. The separate qualification pipeline uses historical rates.

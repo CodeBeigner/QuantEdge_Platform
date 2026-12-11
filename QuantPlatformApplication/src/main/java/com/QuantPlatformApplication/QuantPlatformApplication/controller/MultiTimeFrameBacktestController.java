@@ -14,6 +14,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 
@@ -27,46 +30,54 @@ public class MultiTimeFrameBacktestController {
     private final CandleSource candleSource;
     private final BinanceHistoricalClient binanceClient;
 
+    public record Request(Double initialCapital, Double slippageBps, String symbol, String timeframe,
+                          LocalDate startDate, LocalDate endDate, Boolean useMetaFilter,
+                          Double metaThreshold, String metaSymbol) {}
+
     @PostMapping
-    public ResponseEntity<?> runBacktest(@RequestBody Map<String, Object> request) {
-        double capital = request.containsKey("initialCapital")
-            ? ((Number) request.get("initialCapital")).doubleValue() : 500;
-        double slippage = request.containsKey("slippageBps")
-            ? ((Number) request.get("slippageBps")).doubleValue() : 5.0;
-
-        String rawSymbol = request.containsKey("symbol") ? (String) request.get("symbol") : "BTCUSDT";
-        String symbol = BinanceHistoricalClient.toBinanceSymbol(rawSymbol);
-        String timeframe = request.containsKey("timeframe") ? (String) request.get("timeframe") : "15m";
-
-        LocalDate endDate = request.containsKey("endDate")
-            ? LocalDate.parse((String) request.get("endDate")) : LocalDate.now();
-        LocalDate startDate = request.containsKey("startDate")
-            ? LocalDate.parse((String) request.get("startDate")) : endDate.minusMonths(3);
-
-        BacktestConfig.BacktestConfigBuilder cfgBuilder = BacktestConfig.builder()
-            .symbol(symbol)
-            .initialCapital(capital)
-            .slippageBps(slippage);
-        if (Boolean.TRUE.equals(request.get("useMetaFilter"))) {
+    public ResponseEntity<?> runBacktest(@RequestBody Request request) {
+        double capital = request.initialCapital() == null ? 500 : request.initialCapital();
+        double slippage = request.slippageBps() == null ? 5 : request.slippageBps();
+        String symbol = BinanceHistoricalClient.toBinanceSymbol(request.symbol() == null ? "BTCUSDT" : request.symbol());
+        String timeframe = request.timeframe() == null ? "15m" : request.timeframe();
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        LocalDate endDate = request.endDate() == null ? today : request.endDate();
+        LocalDate startDate = request.startDate() == null ? endDate.minusMonths(3) : request.startDate();
+        if (!Double.isFinite(capital) || capital <= 0 || !Double.isFinite(slippage) || slippage < 0 || slippage >= 10000) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Enter positive capital and slippage from 0 to below 10,000 bps"));
+        }
+        if (!"15m".equals(timeframe) || !symbol.matches("[A-Z0-9]{2,24}")) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Use a valid market symbol and 15-minute base candles"));
+        }
+        if (startDate.isAfter(endDate) || endDate.isAfter(today)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Choose a UTC date range ending today or earlier"));
+        }
+        if (Boolean.TRUE.equals(request.useMetaFilter())) {
             return ResponseEntity.badRequest().body(Map.of("error", "Historical ML scoring requires an as-of model and feature snapshot"));
         }
-        if (request.get("metaThreshold") instanceof Number mt)   cfgBuilder.metaThreshold(mt.doubleValue());
-        if (request.get("metaSymbol") instanceof String ms)      cfgBuilder.metaSymbol(ms);
-        BacktestConfig config = cfgBuilder.build();
-
+        BacktestConfig config = BacktestConfig.builder().symbol(symbol).initialCapital(capital).slippageBps(slippage).build();
+        Instant from = startDate.atStartOfDay(ZoneOffset.UTC).toInstant();
+        Instant end = endDate.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        long endSeconds = Math.min(end.getEpochSecond(), Instant.now().getEpochSecond());
+        Instant cutoff = Instant.ofEpochSecond(endSeconds - Math.floorMod(endSeconds, 900));
         List<Candle> candles;
         try {
-            candles = candleSource.fetch(symbol, timeframe, startDate, endDate);
+            candles = candleSource.fetch(symbol, timeframe, startDate, endDate).stream()
+                .filter(c -> !c.timestamp().isBefore(from) && c.timestamp().isBefore(cutoff)).toList();
         } catch (EmptyCandleRangeException e) {
-            log.warn("No cached data for {}-{}, falling back to Binance REST API.", symbol, timeframe);
+            candles = List.of();
+        }
+        if (!coversWindow(candles, from, cutoff)) {
             try {
-                candles = binanceClient.fetchCandles(symbol, timeframe, startDate, endDate);
-            } catch (Exception binanceErr) {
-                log.error("Binance fallback also failed", binanceErr);
+                candles = binanceClient.fetchCandles(symbol, timeframe, from, cutoff);
+            } catch (RuntimeException e) {
                 return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .body(Map.of("error", "no_data",
-                        "message", "No cached data for " + symbol + " and Binance API is unreachable. Seed data first."));
+                    .body(Map.of("error", "Historical candles are unavailable for the requested window"));
             }
+        }
+        if (!coversWindow(candles, from, cutoff)) {
+            return ResponseEntity.unprocessableEntity().body(Map.of("error",
+                "Incomplete 15-minute history for the selected dates. Choose a range with continuous candles."));
         }
 
         log.info("Running backtest with {} {} candles for {}, ${} capital, {} bps slippage",
@@ -74,6 +85,15 @@ public class MultiTimeFrameBacktestController {
 
         MultiTimeFrameBacktestResult result = backtestService.runBacktest(candles, config);
         return ResponseEntity.ok(result);
+    }
+
+    private static boolean coversWindow(List<Candle> candles, Instant from, Instant cutoff) {
+        long count = ChronoUnit.SECONDS.between(from, cutoff) / 900;
+        if (count == 0 || candles.size() != count) return false;
+        for (int i = 0; i < candles.size(); i++) {
+            if (!candles.get(i).timestamp().equals(from.plusSeconds(900L * i))) return false;
+        }
+        return true;
     }
 
     /**
@@ -88,7 +108,10 @@ public class MultiTimeFrameBacktestController {
             @RequestParam(defaultValue = "15m") String interval,
             @RequestParam(defaultValue = "7") int days) {
 
-        LocalDate to = LocalDate.now();
+        if (!List.of("15m", "1h", "4h").contains(interval) || days < 1 || days > 365) {
+            return ResponseEntity.badRequest().build();
+        }
+        LocalDate to = LocalDate.now(ZoneOffset.UTC);
         LocalDate from = to.minusDays(days);
 
         List<Candle> candles = binanceClient.fetchCandles(

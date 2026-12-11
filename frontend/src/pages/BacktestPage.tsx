@@ -77,6 +77,10 @@ export function BacktestPage() {
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
 
+  const today = new Date().toISOString().slice(0, 10)
+  const invalid = initialCapital <= 0 || slippageBps < 0 || slippageBps >= 10000 ||
+    (endDate && endDate > today) || (startDate && startDate > (endDate || today))
+
   /* ── result state ──────────────────────────────────────────────── */
   const [result, setResult] = useState<MultiTFBacktestResult | null>(null)
 
@@ -95,14 +99,15 @@ export function BacktestPage() {
   /* ── mutation ──────────────────────────────────────────────────── */
   const mutation = useMutation({
     mutationFn: () =>
-      api.runMultiTFBacktest({ symbol, initialCapital, slippageBps, startDate, endDate }),
+      api.runMultiTFBacktest({ symbol, initialCapital, slippageBps, startDate: startDate || undefined, endDate: endDate || undefined }),
+    onMutate: () => { setResult(null); setExpandedRows(new Set()); },
     onSuccess: data => {
       if (!data || (typeof data === 'object' && Object.keys(data).length === 0)) {
         addNotification({
           type: 'info',
           title: 'Backtest Engine Ready',
           message:
-            'Connect to Delta Exchange to load historical data.',
+            'No results were returned for the selected period.',
         })
         setResult(null)
         return
@@ -141,7 +146,7 @@ export function BacktestPage() {
         { label: 'Max Drawdown %', value: fmtPct(-Math.abs(result.maxDrawdownPct)), color: '#ffb4ab' },
         {
           label: 'Win Rate %',
-          value: `${fmtNum(result.winRate * 100)}%`,
+          value: `${fmtNum(result.winRate)}%`,
           color: '#00e479',
         },
         { label: 'Profit Factor', value: fmtNum(result.profitFactor), color: '#c4b5fd' },
@@ -213,8 +218,8 @@ export function BacktestPage() {
               </span>
               <input
                 type="number"
-                min={0}
-                step={100}
+                min={0.01}
+                step="any"
                 value={initialCapital}
                 onChange={e => setInitialCapital(Number(e.target.value))}
                 style={inputStyle}
@@ -267,7 +272,7 @@ export function BacktestPage() {
           <div style={{ marginTop: 20, display: 'flex', alignItems: 'center', gap: 12 }}>
             <button
               type="button"
-              disabled={mutation.isPending}
+              disabled={mutation.isPending || Boolean(invalid)}
               onClick={() => mutation.mutate()}
               style={{
                 background: 'linear-gradient(135deg, #00e479, #3b82f6)',
@@ -309,6 +314,7 @@ export function BacktestPage() {
             )}
           </div>
 
+          {invalid && <p role="alert">Check capital, slippage and the order of the UTC dates.</p>}
           {mutation.isError && (
             <p style={{ marginTop: 12, fontSize: 13, color: 'var(--error)' }}>
               {(mutation.error as Error)?.message}
@@ -337,7 +343,7 @@ export function BacktestPage() {
             >
               Configure your backtest parameters and hit Run. The
               multi-timeframe engine will simulate all 3 strategies with
-              realistic fees, slippage, and funding costs.
+              modeled fees, slippage and a fixed funding assumption.
             </p>
           </div>
         )}
@@ -576,7 +582,7 @@ export function BacktestPage() {
                                 color: 'var(--on-surface)',
                               }}
                             >
-                              {fmtNum(winRate * 100)}%
+                              {fmtNum(winRate)}%
                             </p>
                           </div>
                           <div>

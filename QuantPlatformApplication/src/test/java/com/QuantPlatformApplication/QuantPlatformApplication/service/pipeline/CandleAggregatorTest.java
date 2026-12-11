@@ -89,6 +89,18 @@ class CandleAggregatorTest {
     }
 
     @Test
+    void alignsShiftedWindowsAndSkipsGappedHours() {
+        Instant start = Instant.parse("2026-04-18T00:00:00Z");
+        List<Candle> bars = new ArrayList<>();
+        for (int i : List.of(1, 2, 3, 4, 5, 7, 8, 9, 10, 11)) {
+            bars.add(new Candle(start.plusSeconds(900L * i), 100, 101, 99, 100, 1, TimeFrame.M15));
+        }
+        var hours = aggregator.aggregate(bars, TimeFrame.M15, TimeFrame.H1);
+        assertEquals(1, hours.size());
+        assertEquals(start.plusSeconds(7200), hours.getFirst().timestamp());
+    }
+
+    @Test
     void emptyInputReturnsEmptyList() {
         List<Candle> result = aggregator.aggregate(List.of(), TimeFrame.M15, TimeFrame.H1);
         assertTrue(result.isEmpty());

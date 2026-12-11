@@ -18,9 +18,23 @@ public class CandleAggregator {
         int groupSize = target.getMultiplierFrom(source);
         List<Candle> result = new ArrayList<>();
 
-        for (int i = 0; i + groupSize <= sourceCandles.size(); i += groupSize) {
+        long targetSeconds = target.getMinutes() * 60L;
+        long sourceSeconds = source.getMinutes() * 60L;
+        for (int i = 0; i + groupSize <= sourceCandles.size(); i++) {
+            long first = sourceCandles.get(i).timestamp().getEpochSecond();
+            if (Math.floorMod(first, targetSeconds) != 0) continue;
             List<Candle> group = sourceCandles.subList(i, i + groupSize);
-            result.add(mergeCandles(group, target));
+            boolean contiguous = true;
+            for (int offset = 1; offset < groupSize; offset++) {
+                if (!group.get(offset).timestamp().equals(group.getFirst().timestamp().plusSeconds(offset * sourceSeconds))) {
+                    contiguous = false;
+                    break;
+                }
+            }
+            if (contiguous) {
+                result.add(mergeCandles(group, target));
+                i += groupSize - 1;
+            }
         }
 
         return result;

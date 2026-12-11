@@ -119,6 +119,9 @@ class MultiTimeFrameBacktestEngineTest {
 
         assertTrue(result.getTotalFees() > 0, "Should have accumulated fees");
         assertTrue(result.getTotalTrades() > 0, "Should have executed trades");
+        double sumTradePnl = result.getTradeLog().stream().mapToDouble(t -> ((Number)t.get("pnl")).doubleValue()).sum();
+        assertEquals(result.getFinalCapital() - config.getInitialCapital(), sumTradePnl, 1e-8);
+        assertEquals(result.getFinalCapital(), result.getEquityCurve().getLast(), 1e-8);
     }
 
     @Test
