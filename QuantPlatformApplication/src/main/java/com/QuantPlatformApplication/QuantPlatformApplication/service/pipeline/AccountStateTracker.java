@@ -1,5 +1,11 @@
 package com.QuantPlatformApplication.QuantPlatformApplication.service.pipeline;
 
+import com.QuantPlatformApplication.QuantPlatformApplication.model.entity.TradeLog;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.Comparator;
+import java.util.List;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -21,6 +27,34 @@ public class AccountStateTracker {
     @Getter private double dailyRealizedLoss;
     @Getter private double currentExposure;
     @Getter private final Set<String> openPositionSymbols = new HashSet<>();
+
+    static AccountStateTracker restore(List<TradeLog> trades, double initialBalance,
+                                       double initialPeak, LocalDate today) {
+        AccountStateTracker state = new AccountStateTracker();
+        state.initialize(initialBalance);
+        state.peakEquity = Math.max(initialPeak, initialBalance);
+        Instant midnight = today.atStartOfDay(ZoneOffset.UTC).toInstant();
+        trades.stream().filter(t -> "CLOSED".equals(t.getStatus()))
+            .sorted(Comparator.comparing(TradeLog::getClosedAt).thenComparing(TradeLog::getId))
+            .forEach(t -> {
+                Number value = (Number) t.getOutcome().get("realized_pnl");
+                double pnl = value.doubleValue();
+                if (!Double.isFinite(pnl)) throw new IllegalStateException("Invalid paper P&L");
+                state.currentBalance += pnl;
+                state.peakEquity = Math.max(state.peakEquity, state.currentBalance);
+                if (!t.getClosedAt().isBefore(midnight)) {
+                    state.dailyRealizedLoss += Math.max(0, -pnl);
+                } else {
+                    state.dayStartBalance += pnl;
+                }
+            });
+        for (TradeLog t : trades) {
+            if ("OPEN".equals(t.getStatus())) {
+                state.addPosition(t.getSymbol(), t.getPositionSize().multiply(t.getEntryPrice()).doubleValue());
+            }
+        }
+        return state;
+    }
 
     public void initialize(double startingBalance) {
         this.currentBalance = startingBalance;

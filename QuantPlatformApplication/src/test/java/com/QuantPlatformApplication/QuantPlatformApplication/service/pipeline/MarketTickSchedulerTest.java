@@ -5,6 +5,7 @@ import com.QuantPlatformApplication.QuantPlatformApplication.engine.model.RiskPa
 import com.QuantPlatformApplication.QuantPlatformApplication.service.StrategyOrchestrator;
 import org.junit.jupiter.api.Test;
 
+import com.QuantPlatformApplication.QuantPlatformApplication.repository.TradeLogRepository;
 import java.util.List;
 import java.util.Set;
 
@@ -27,7 +28,7 @@ class MarketTickSchedulerTest {
         when(builder.build(anyString(), any())).thenReturn(data);
 
         MarketTickScheduler scheduler = new MarketTickScheduler(
-            builder, orchestrator, List.of("BTCUSDT", "ETHUSDT"),
+            builder, orchestrator, mock(TradeLogRepository.class), List.of("BTCUSDT", "ETHUSDT"),
             500.0, 500.0, RiskParameters.builder().build(), "AUTONOMOUS");
 
         scheduler.runOnce();
@@ -47,7 +48,7 @@ class MarketTickSchedulerTest {
             MultiTimeFrameData.builder().symbol("ETHUSDT").currentPrice(2500).build());
 
         MarketTickScheduler scheduler = new MarketTickScheduler(
-            builder, orchestrator, List.of("BTCUSDT", "ETHUSDT"),
+            builder, orchestrator, mock(TradeLogRepository.class), List.of("BTCUSDT", "ETHUSDT"),
             500.0, 500.0, RiskParameters.builder().build(), "AUTONOMOUS");
 
         scheduler.runOnce(); // must not throw

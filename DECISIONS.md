@@ -13,3 +13,7 @@ Use one compute thread for the benchmark and four workers for archive retrieval.
 ## Isolate broker credentials and historical scoring
 
 The baseline registered two external broker adapters by default and the browser could load stored Delta keys. Their registration or browser use now requires explicit opt-in. The Java replay rejects historical ML scoring until the model and features support an as-of timestamp. The baseline fee fixture had 500 bars against a 960-bar warmup. A seeded 1,450-bar fixture now reaches fills and exercises the fee assertion.
+
+## Carry paper risk between scheduled evaluations
+
+The old scheduler supplied zero exposure, zero daily realized loss and an empty position set at every tick. Reconstruct these inputs from the persisted system paper ledger before each symbol. The restart regression recovers a 525 balance, 540 high-water mark, 15 daily realized loss and 5 open entry notional from a 500 starting balance. The full Java suite passed 141 tests against a repo-local PostgreSQL 15 cluster, including the application-context tests. Broker adapters remain off in that profile.
