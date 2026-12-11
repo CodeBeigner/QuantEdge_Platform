@@ -362,6 +362,9 @@ export const api = {
       body: JSON.stringify(config),
     }),
 
+  getDepth: (symbol: string) =>
+    get<{ T: number; asks: [string, string][]; bids: [string, string][] }>(`/market-data/depth/${encodeURIComponent(symbol)}`),
+
   getCandles: (symbol: string, interval = '15m', days = 7) =>
     request<Array<{ time: number; open: number; high: number; low: number; close: number; volume: number }>>(
       `${API_BASE}/backtests/multi-tf/candles?symbol=${symbol}&interval=${interval}&days=${days}`,

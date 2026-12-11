@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { toast } from 'sonner';
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   createChart,
   CandlestickSeries,
@@ -17,15 +17,6 @@ type Symbol = (typeof SYMBOLS)[number];
 const TIMEFRAMES = ['15m', '1h', '4h'] as const;
 type Timeframe = (typeof TIMEFRAMES)[number];
 
-const SIDES = ['BUY', 'SELL'] as const;
-type Side = (typeof SIDES)[number];
-
-const ORDER_TYPES = ['LIMIT', 'MARKET'] as const;
-type OrderType = (typeof ORDER_TYPES)[number];
-
-const TABS = ['Open Positions', 'Open Orders', 'Trade History'] as const;
-type Tab = (typeof TABS)[number];
-
 /* ─── Symbol / Interval Helpers ─── */
 const toBinanceSymbol = (s: string): string => {
   const map: Record<string, string> = { BTCUSD: 'BTCUSDT', ETHUSD: 'ETHUSDT', SOLUSD: 'SOLUSDT', XRPUSD: 'XRPUSDT' };
@@ -40,42 +31,12 @@ interface OrderBookLevel {
   total: number;
 }
 
-function generateOrderBook(symbol: Symbol): { asks: OrderBookLevel[]; bids: OrderBookLevel[] } {
-  const basePrices: Record<Symbol, number> = { BTCUSD: 67000, ETHUSD: 3450, SOLUSD: 145, XRPUSD: 0.52 };
-  const base = basePrices[symbol];
-  const tick = base * 0.0001;
-  const decimals: Record<Symbol, number> = { BTCUSD: 1, ETHUSD: 2, SOLUSD: 2, XRPUSD: 4 };
-  const d = decimals[symbol];
-
-  const asks: OrderBookLevel[] = [];
-  const bids: OrderBookLevel[] = [];
-  let askTotal = 0;
-  let bidTotal = 0;
-
-  for (let i = 0; i < 10; i++) {
-    const askSize = +(Math.random() * 2 + 0.1).toFixed(3);
-    askTotal += askSize;
-    asks.push({
-      price: +(base + (10 - i) * tick * (3 + Math.random())).toFixed(d),
-      size: askSize,
-      total: +askTotal.toFixed(3),
-    });
-
-    const bidSize = +(Math.random() * 2 + 0.1).toFixed(3);
-    bidTotal += bidSize;
-    bids.push({
-      price: +(base - (i + 1) * tick * (3 + Math.random())).toFixed(d),
-      size: bidSize,
-      total: +bidTotal.toFixed(3),
-    });
-  }
-
-  // asks sorted descending by price (highest at top)
-  asks.sort((a, b) => b.price - a.price);
-  // bids sorted descending by price (highest at top)
-  bids.sort((a, b) => b.price - a.price);
-
-  return { asks, bids };
+function levels(rows: [string, string][]): OrderBookLevel[] {
+  let total = 0;
+  return rows.map(([price, size]) => {
+    total += Number(size);
+    return { price: Number(price), size: Number(size), total };
+  });
 }
 
 /* ─── Price Formatter ─── */
@@ -315,9 +276,13 @@ function CandlestickChart({ symbol, timeframe }: { symbol: Symbol; timeframe: Ti
    ORDER BOOK COMPONENT
    ─────────────────────────────────────────────────────────────────────────────── */
 function OrderBook({ symbol }: { symbol: Symbol }) {
-  const book = useMemo(() => generateOrderBook(symbol), [symbol]);
+  const query = useQuery({
+    queryKey: ['binance-depth', symbol], queryFn: () => api.getDepth(toBinanceSymbol(symbol)), refetchInterval: 5000, retry: 1,
+  });
+  if (query.isError || !query.data) return <p role="status" style={{padding: 12}}>{query.isError ? 'Market depth unavailable' : 'Loading order book…'}</p>;
+  const book = { asks: levels(query.data.asks).reverse(), bids: levels(query.data.bids) };
   const maxTotal = Math.max(
-    book.asks[book.asks.length - 1]?.total ?? 1,
+    book.asks[0]?.total ?? 1,
     book.bids[book.bids.length - 1]?.total ?? 1,
   );
   const spread = book.asks.length && book.bids.length
@@ -346,7 +311,7 @@ function OrderBook({ symbol }: { symbol: Symbol }) {
         padding: '8px 10px', borderBottom: `1px solid rgba(66, 71, 84, 0.2)`,
       }}>
         <span style={{ fontFamily: bodyFont, fontSize: '0.6875rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: textPrimary }}>
-          Order Book
+          Binance depth · {new Date(query.data.T).toLocaleTimeString()}
         </span>
         <span style={{ fontFamily: monoFont, fontSize: '0.625rem', color: textMuted }}>
           Spread: {spread} ({spreadPct}%)
@@ -404,294 +369,17 @@ function OrderBook({ symbol }: { symbol: Symbol }) {
 /* ───────────────────────────────────────────────────────────────────────────────
    ORDER ENTRY COMPONENT
    ─────────────────────────────────────────────────────────────────────────────── */
-function OrderEntry({ symbol }: { symbol: Symbol }) {
-  const [side, setSide] = useState<Side>('BUY');
-  const [orderType, setOrderType] = useState<OrderType>('LIMIT');
-  const [size, setSize] = useState('');
-  const [price, setPrice] = useState('');
-  const [stopLoss, setStopLoss] = useState('');
-  const [takeProfit, setTakeProfit] = useState('');
-
-  const handleSubmit = useCallback(() => {
-    toast.info('Order placement will be available when connected to Delta Exchange', {
-      description: `${side} ${orderType} ${symbol} — Size: ${size || '0'}`,
-      duration: 4000,
-    });
-  }, [side, orderType, symbol, size]);
-
-  const inputStyle: React.CSSProperties = {
-    width: '100%',
-    background: 'var(--surface-container-lowest)',
-    border: '1px solid rgba(66, 71, 84, 0.3)',
-    color: textPrimary,
-    fontFamily: monoFont,
-    fontSize: '0.8125rem',
-    padding: '6px 10px',
-    outline: 'none',
-    boxSizing: 'border-box',
-  };
-
-  const labelStyle: React.CSSProperties = {
-    fontFamily: monoFont,
-    fontSize: '0.625rem',
-    color: textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: '0.08em',
-    marginBottom: 3,
-  };
-
-  const isBuy = side === 'BUY';
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '10px' }}>
-      {/* Side Toggle */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
-        {SIDES.map((s) => (
-          <button
-            key={s}
-            onClick={() => setSide(s)}
-            style={{
-              padding: '8px 0',
-              border: 'none',
-              cursor: 'pointer',
-              fontFamily: bodyFont,
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              letterSpacing: '0.04em',
-              color: side === s ? '#fff' : textMuted,
-              background: side === s
-                ? s === 'BUY' ? 'rgba(0, 228, 121, 0.85)' : 'rgba(255, 107, 107, 0.85)'
-                : 'var(--surface-container-lowest)',
-              transition: 'all 150ms ease-out',
-            }}
-          >
-            {s}
-          </button>
-        ))}
-      </div>
-
-      {/* Type Toggle */}
-      <div style={{ display: 'flex', gap: 4, background: 'var(--surface-container-lowest)', padding: 3 }}>
-        {ORDER_TYPES.map((t) => (
-          <button
-            key={t}
-            onClick={() => setOrderType(t)}
-            style={{
-              flex: 1,
-              padding: '5px 0',
-              border: 'none',
-              cursor: 'pointer',
-              fontFamily: monoFont,
-              fontSize: '0.625rem',
-              fontWeight: 500,
-              letterSpacing: '0.04em',
-              color: orderType === t ? textPrimary : textMuted,
-              background: orderType === t ? 'var(--surface-container-high)' : 'transparent',
-              borderRadius: 2,
-              transition: 'all 100ms ease-out',
-            }}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
-
-      {/* Size */}
-      <div>
-        <div style={labelStyle}>Size</div>
-        <input
-          type="number"
-          value={size}
-          onChange={(e) => setSize(e.target.value)}
-          placeholder="0.00"
-          style={inputStyle}
-          step="0.001"
-          min="0"
-        />
-      </div>
-
-      {/* Price (disabled for MARKET) */}
-      <div>
-        <div style={labelStyle}>Price</div>
-        <input
-          type="number"
-          value={price}
-          onChange={(e) => setPrice(e.target.value)}
-          placeholder={orderType === 'MARKET' ? 'Market' : '0.00'}
-          style={{
-            ...inputStyle,
-            opacity: orderType === 'MARKET' ? 0.4 : 1,
-            cursor: orderType === 'MARKET' ? 'not-allowed' : 'text',
-          }}
-          disabled={orderType === 'MARKET'}
-          step="0.01"
-          min="0"
-        />
-      </div>
-
-      {/* Stop Loss */}
-      <div>
-        <div style={labelStyle}>Stop Loss</div>
-        <input
-          type="number"
-          value={stopLoss}
-          onChange={(e) => setStopLoss(e.target.value)}
-          placeholder="Optional"
-          style={inputStyle}
-          step="0.01"
-          min="0"
-        />
-      </div>
-
-      {/* Take Profit */}
-      <div>
-        <div style={labelStyle}>Take Profit</div>
-        <input
-          type="number"
-          value={takeProfit}
-          onChange={(e) => setTakeProfit(e.target.value)}
-          placeholder="Optional"
-          style={inputStyle}
-          step="0.01"
-          min="0"
-        />
-      </div>
-
-      {/* Submit */}
-      <button
-        onClick={handleSubmit}
-        style={{
-          width: '100%',
-          padding: '10px 0',
-          border: 'none',
-          cursor: 'pointer',
-          fontFamily: bodyFont,
-          fontSize: '0.8125rem',
-          fontWeight: 600,
-          letterSpacing: '0.02em',
-          color: '#fff',
-          background: isBuy
-            ? 'linear-gradient(135deg, #00e479, #00a657)'
-            : 'linear-gradient(135deg, #ff6b6b, #cc3333)',
-          boxShadow: isBuy
-            ? '0 0 20px rgba(0, 228, 121, 0.2)'
-            : '0 0 20px rgba(255, 107, 107, 0.2)',
-          transition: 'all 150ms ease-out',
-          marginTop: 4,
-        }}
-      >
-        Place {side} Order
-      </button>
-    </div>
-  );
+function PaperPositions() {
+  const query = useQuery({ queryKey: ['market-paper-positions'], queryFn: () => api.getPaperTrades('OPEN'), refetchInterval: 15000 });
+  return <section style={{padding: '1rem', background: cardBg}}>
+    <h2 style={{fontWeight: 600}}>Open paper positions</h2>
+    {query.isError ? <p>Paper ledger unavailable.</p> : !query.data ? <p>Loading positions…</p>
+      : query.data.length ? <ul>{query.data.map(p => <li key={p.tradeId}>{p.symbol} · {p.direction} · {p.positionSize} at {p.entryPrice}</li>)}</ul>
+      : <p>No open paper positions.</p>}
+    <a className="underline" href="/paper-trading">Open paper ledger</a>
+  </section>;
 }
 
-/* ───────────────────────────────────────────────────────────────────────────────
-   BOTTOM TABLES
-   ─────────────────────────────────────────────────────────────────────────────── */
-function EmptyState({ message }: { message: string }) {
-  return (
-    <div style={{
-      padding: '2rem 1rem', textAlign: 'center',
-      fontFamily: monoFont, fontSize: '0.75rem', color: textMuted,
-    }}>
-      {message}
-    </div>
-  );
-}
-
-function PositionsTable() {
-  return <EmptyState message="No open positions" />;
-}
-
-function OrdersTable() {
-  return <EmptyState message="No open orders" />;
-}
-
-function HistoryTable() {
-  return <EmptyState message="No trade history" />;
-}
-
-function BottomTabs() {
-  const [tab, setTab] = useState<Tab>('Open Positions');
-
-  const columns: Record<Tab, string[]> = {
-    'Open Positions': ['Pair', 'Side', 'Size', 'Entry Price', 'Current', 'P&L', 'Leverage', 'Action'],
-    'Open Orders': ['Pair', 'Side', 'Type', 'Size', 'Price', 'SL', 'TP', 'Status', 'Action'],
-    'Trade History': ['Time', 'Pair', 'Side', 'Type', 'Size', 'Price', 'Status'],
-  };
-
-  const tables: Record<Tab, React.ReactNode> = {
-    'Open Positions': <PositionsTable />,
-    'Open Orders': <OrdersTable />,
-    'Trade History': <HistoryTable />,
-  };
-
-  return (
-    <div style={{ background: cardBg, overflow: 'hidden' }}>
-      {/* Tab headers */}
-      <div style={{
-        display: 'flex', borderBottom: '1px solid rgba(66, 71, 84, 0.2)',
-        overflow: 'auto',
-      }}>
-        {TABS.map((t) => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            style={{
-              padding: '10px 16px',
-              fontFamily: monoFont,
-              fontSize: '0.6875rem',
-              fontWeight: 500,
-              color: tab === t ? 'var(--primary)' : textMuted,
-              background: 'none',
-              border: 'none',
-              borderBottom: tab === t ? '2px solid var(--primary)' : '2px solid transparent',
-              cursor: 'pointer',
-              textTransform: 'uppercase',
-              letterSpacing: '0.06em',
-              whiteSpace: 'nowrap',
-              transition: 'all 150ms ease-out',
-            }}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
-
-      {/* Column headers */}
-      <div style={{ overflowX: 'auto' }}>
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: columns[tab].map(() => '1fr').join(' '),
-          padding: '8px 12px',
-          borderBottom: '1px solid rgba(66, 71, 84, 0.1)',
-          minWidth: columns[tab].length * 100,
-        }}>
-          {columns[tab].map((col) => (
-            <span key={col} style={{
-              fontFamily: monoFont,
-              fontSize: '0.625rem',
-              color: textMuted,
-              textTransform: 'uppercase',
-              letterSpacing: '0.08em',
-              fontWeight: 500,
-            }}>
-              {col}
-            </span>
-          ))}
-        </div>
-
-        {/* Table body */}
-        {tables[tab]}
-      </div>
-    </div>
-  );
-}
-
-/* ───────────────────────────────────────────────────────────────────────────────
-   MAIN TRADE PAGE
-   ─────────────────────────────────────────────────────────────────────────────── */
 export default function TradePage() {
   const [symbol, setSymbol] = useState<Symbol>('BTCUSD');
   const [timeframe, setTimeframe] = useState<Timeframe>('1h');
@@ -819,16 +507,17 @@ export default function TradePage() {
               borderBottom: '1px solid rgba(66, 71, 84, 0.2)',
             }}>
               <span style={{ fontFamily: bodyFont, fontSize: '0.6875rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: textPrimary }}>
-                Order Entry
+                Broker account
               </span>
             </div>
-            <OrderEntry symbol={symbol} />
+            <div style={{padding: 12}}><p>Review wallet balances and derivatives positions in the account viewer.</p>
+              <a className="underline" href="/settings">Open Delta account</a></div>
           </div>
         </div>
       </div>
 
       {/* ── BOTTOM: Tabbed Table ── */}
-      <BottomTabs />
+      <PaperPositions />
 
       {/* ── Responsive Media Query Style ── */}
       <style>{`

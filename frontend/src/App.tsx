@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import { useKeyboard } from '@/hooks/useKeyboard';
 import { Toaster } from 'sonner';
 
@@ -14,18 +14,18 @@ import LiveTicker from '@/components/layout/LiveTicker';
 import CommandPalette from '@/components/layout/CommandPalette';
 import NotificationPanel from '@/components/layout/NotificationPanel';
 
-import { AuthPage } from '@/pages/AuthPage';
-import { FirmSetupPage } from '@/pages/FirmSetupPage';
-import AgentsPage from '@/pages/AgentsPage';
+const AuthPage = lazy(() => import('@/pages/AuthPage').then(m => ({ default: m.AuthPage })));
+const FirmSetupPage = lazy(() => import('@/pages/FirmSetupPage').then(m => ({ default: m.FirmSetupPage })));
+const AgentsPage = lazy(() => import('@/pages/AgentsPage'));
 import DashboardPage from '@/pages/DashboardPage';
-import { StrategiesPage } from '@/pages/StrategiesPage';
-import { BacktestPage } from '@/pages/BacktestPage';
-import PaperTradingPage from '@/pages/PaperTradingPage';
-import RiskPage from '@/pages/RiskPage';
-import SettingsPage from '@/pages/SettingsPage';
-import TradePage from '@/pages/TradePage';
-import TradeLogPage from '@/pages/TradeLogPage';
-import RiskDashboardPage from '@/pages/RiskDashboardPage';
+const StrategiesPage = lazy(() => import('@/pages/StrategiesPage').then(m => ({ default: m.StrategiesPage })));
+const BacktestPage = lazy(() => import('@/pages/BacktestPage').then(m => ({ default: m.BacktestPage })));
+const PaperTradingPage = lazy(() => import('@/pages/PaperTradingPage'));
+const RiskPage = lazy(() => import('@/pages/RiskPage'));
+const SettingsPage = lazy(() => import('@/pages/SettingsPage'));
+const TradePage = lazy(() => import('@/pages/TradePage'));
+const TradeLogPage = lazy(() => import('@/pages/TradeLogPage'));
+const RiskDashboardPage = lazy(() => import('@/pages/RiskDashboardPage'));
 
 function AppLayout() {
   const { prices, connected } = useWebSocket();
@@ -107,8 +107,9 @@ function AppLayout() {
 }
 
 function ProtectedRoute() {
+  const location = useLocation();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  if (!isAuthenticated) return <Navigate to="/auth" replace />;
+  if (!isAuthenticated) return <Navigate to="/auth" state={{ returnTo: location.pathname }} replace />;
   return <AppLayout />;
 }
 
@@ -128,6 +129,7 @@ export default function App() {
           },
         }}
       />
+      <Suspense fallback={<p className="qe-loading" role="status">Loading workspace…</p>}>
       <Routes>
         <Route path="/auth" element={<AuthPage />} />
         <Route path="/" element={<DashboardPage />} />
@@ -146,6 +148,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>
       </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

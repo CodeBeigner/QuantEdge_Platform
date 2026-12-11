@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { Loader2, Mail, Lock, User } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 
 type Tab = 'login' | 'register';
 
 export function AuthPage() {
+  const returnTo = useLocation().state?.returnTo;
   const { login, register, error, isLoading, isAuthenticated, clearError } = useAuthStore();
   const [tab, setTab] = useState<Tab>('login');
   const [name, setName] = useState('');
@@ -13,7 +14,7 @@ export function AuthPage() {
   const [password, setPassword] = useState('');
 
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={typeof returnTo === 'string' && /^\/[a-z-]+$/.test(returnTo) && returnTo !== '/auth' ? returnTo : '/dashboard'} replace />;
   }
 
   const switchTab = (next: Tab) => {

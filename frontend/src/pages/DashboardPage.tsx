@@ -1,10 +1,61 @@
 import { useEffect, useState } from 'react';
 import type snapshot from '../../public/research/qualification.json';
+import { Activity, BookOpen, ChartColumn, ClipboardList, FlaskConical, Layers, Radio, Shield, Wallet } from 'lucide-react';
 import './qualification.css';
 
 type Report = typeof snapshot;
 const pct = (n: number) => new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 }).format(n);
 const ratio = (n: number | null) => n == null ? 'Undefined' : n.toFixed(2);
+
+function usable(report: Report) {
+  const metric = (row: Report['holding']) => row && [row.net_return, row.cagr, row.max_drawdown].every(Number.isFinite)
+    && (row.calmar === null || Number.isFinite(row.calmar));
+  return report && typeof report.strategy === 'string' && typeof report.qualified === 'boolean'
+    && metric(report.candidate) && Number.isFinite(report.candidate.fills) && metric(report.holding)
+    && Array.isArray(report.neighbors) && report.neighbors.length === 2
+    && report.neighbors.every(n => metric(n) && Number.isFinite(n.days))
+    && Array.isArray(report.folds) && report.folds.length === 4
+    && report.folds.every((f, i) => f?.year === 2022 + i && Number.isFinite(f.net_return)
+      && Number.isFinite(f.holding_return) && f.regimes && typeof f.regimes === 'object')
+    && Number.isFinite(report.stress?.worst_drawdown)
+    && ['walk_forward', 'monte_carlo', 'calmar', 'stability'].every(k => typeof report.gates?.[k as keyof Report['gates']] === 'boolean');
+}
+
+const workspaces = [
+  { group: 'Research', items: [
+    { name: 'Qualification', href: '/dashboard', Icon: ChartColumn },
+    { name: 'Strategies', href: '/strategies', Icon: Layers },
+    { name: 'Backtest lab', href: '/backtest', Icon: FlaskConical },
+    { name: 'Strategy agents', href: '/agents', Icon: Radio },
+  ] },
+  { group: 'Trading', items: [
+    { name: 'Market depth', href: '/trade', Icon: Activity },
+    { name: 'Paper portfolio', href: '/paper-trading', Icon: ClipboardList },
+    { name: 'Trade log', href: '/trade-log', Icon: BookOpen },
+    { name: 'Risk limits', href: '/risk', Icon: Shield },
+    { name: 'Broker account', href: '/settings', Icon: Wallet },
+  ] },
+];
+
+function AnnualReturns({ folds }: { folds: Report['folds'] }) {
+  const [series, setSeries] = useState<'net_return' | 'holding_return'>('net_return');
+  const maximum = Math.max(.01, ...folds.flatMap(row => [Math.abs(row.net_return), Math.abs(row.holding_return)]));
+  return <section className="qe-panel qe-chart" aria-labelledby="annual-heading">
+    <div className="qe-section-title"><h2 id="annual-heading">Annual net returns</h2>
+      <div className="qe-toggle" role="group" aria-label="Return series">
+        {(['net_return', 'holding_return'] as const).map(key =>
+          <button key={key} aria-pressed={series === key} onClick={() => setSeries(key)}>{key === 'net_return' ? 'Strategy' : 'Buy and hold'}</button>)}
+      </div>
+    </div>
+    <ul aria-label="Annual returns">{folds.map(row => {
+      const value = row[series];
+      const width = 50 * Math.abs(value) / maximum;
+      return <li key={row.year}><span>{row.year}</span><div className="qe-plot" aria-hidden="true">
+        <i className={value < 0 ? 'negative' : 'positive'} style={{ left: (value < 0 ? 50 - width : 50) + '%', width: width + '%' }} />
+      </div><b>{pct(value)}</b></li>;
+    })}</ul>
+  </section>;
+}
 
 export function QualificationReport({ report }: { report: Report }) {
   const { candidate, holding, stress, gates } = report;
@@ -37,6 +88,7 @@ export function QualificationReport({ report }: { report: Report }) {
       <div><span>Maximum drawdown</span><b>{pct(candidate.max_drawdown)}</b></div>
       <div><span>Simulated fills</span><b>{candidate.fills}</b></div>
     </div>
+    <AnnualReturns folds={report.folds} />
     <h2>Qualification gates</h2>
     <ul className="qe-checks">{checks.map(c => <li key={c.name}><div><b>{c.name}</b>
       <span className={c.pass ? 'qe-pass' : 'qe-fail'}>{c.pass ? 'Passed' : 'Failed'}</span></div><p>{c.detail}</p></li>)}</ul>
@@ -52,6 +104,28 @@ export function QualificationReport({ report }: { report: Report }) {
   </>;
 }
 
+function PaperAutomationStatus() {
+  const [status, setStatus] = useState('Status unavailable');
+  useEffect(() => {
+    const controller = new AbortController();
+    async function update() {
+      try {
+        const response = await fetch('/api/v1/paper/automation', { signal: controller.signal, cache: 'no-store' });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (typeof data.schedulerEnabled !== 'boolean' || typeof data.entriesAllowed !== 'boolean') throw new Error();
+        setStatus(!data.schedulerEnabled ? 'Scheduler off' : data.entriesAllowed ? 'Experimental entries enabled' : 'New entries paused');
+      } catch {
+        if (!controller.signal.aborted) setStatus('Status unavailable');
+      }
+    }
+    void update();
+    const timer = window.setInterval(update, 30_000);
+    return () => { controller.abort(); window.clearInterval(timer); };
+  }, []);
+  return <div className="qe-automation"><strong>Paper automation</strong><span>{status}</span></div>;
+}
+
 export default function DashboardPage() {
   const [report, setReport] = useState<Report>();
   const [error, setError] = useState(false);
@@ -61,16 +135,22 @@ export default function DashboardPage() {
       .then(async r => {
         if (!r.ok) throw new Error('Report unavailable');
         const result: Report = await r.json();
-        if (!result.candidate || !result.holding || !Array.isArray(result.folds) ||
-            !['walk_forward', 'monte_carlo', 'calmar', 'stability'].every(k => typeof result.gates?.[k as keyof Report['gates']] === 'boolean')) {
+        if (!usable(result)) {
           throw new Error('Incomplete evidence');
         }
         setReport(result);
       }).catch(() => { if (!ctrl.signal.aborted) setError(true); });
     return () => ctrl.abort();
   }, []);
-  return <main className="qe-report">
-    <nav aria-label="Research navigation"><b>QuantEdge</b><a href="/agents">Agents</a><a href="/backtest">Backtest lab</a><a href="/paper-trading">Paper ledger</a></nav>
+  return <div className="qe-shell">
+    <a className="qe-skip" href="#qualification">Skip to qualification</a>
+    <aside className="qe-rail"><a className="qe-brand" href="/dashboard"><span aria-hidden="true">Q</span>QuantEdge</a>
+      <nav aria-label="Workspace navigation">{workspaces.map(group => <div key={group.group}>
+        <h2>{group.group}</h2>{group.items.map(({ name, href, Icon }) => <a key={href} href={href}
+          aria-current={href === '/dashboard' ? 'page' : undefined}><Icon size={16} aria-hidden="true" />{name}</a>)}
+      </div>)}</nav><PaperAutomationStatus />
+    </aside>
+    <main className="qe-report" id="qualification" tabIndex={-1}>
     {report ? <QualificationReport report={report} /> : <p role="status">{error ? 'Qualification evidence unavailable. Status unverified.' : 'Loading qualification evidence…'}</p>}
-  </main>;
+  </main></div>;
 }

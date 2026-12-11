@@ -1,5 +1,6 @@
 package com.QuantPlatformApplication.QuantPlatformApplication.config;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -20,7 +21,7 @@ public class EncryptionConfig {
 
     private final SecretKeySpec keySpec;
 
-    @org.springframework.beans.factory.annotation.Autowired
+    @Autowired
     public EncryptionConfig(@Value("${encryption.key:default-key-change-in-production!!}") String key) {
         this(Arrays.copyOf(key.getBytes(StandardCharsets.UTF_8), 32));
     }

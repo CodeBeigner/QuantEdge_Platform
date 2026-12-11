@@ -87,6 +87,10 @@ export default function PaperTradingPage() {
         <Activity size={20} />
       </PageHeader>
 
+      <p className="text-sm" style={{ color: 'var(--on-surface-variant)' }}>
+        Paper fills use candle prices. Ledger P&amp;L excludes fees, slippage and funding.
+        {' '}<a href="/dashboard" className="underline">View after-cost strategy qualification</a>.
+      </p>
       {metrics.data && (
         <>
           <div>
@@ -103,12 +107,12 @@ export default function PaperTradingPage() {
             <div className="flex items-baseline justify-between mb-2">
               <span className="text-xs" style={{ color: 'var(--outline)' }}>
                 {metrics.data.metrics.tradeCount} trades · {metrics.data.metrics.winningTrades} wins ·
-                {' '}total P&L ${metrics.data.metrics.totalPnl.toFixed(2)}
+                {' '}gross P&L ${metrics.data.metrics.totalPnl.toFixed(2)}
               </span>
               <span className="text-xs font-semibold" style={{
                 color: metrics.data.gate.allPass ? 'var(--tertiary)' : 'var(--outline)'
               }}>
-                {metrics.data.gate.allPass ? '✅ ALL CRITERIA PASS' : '⏳ IN VALIDATION'}
+                {metrics.data.gate.allPass ? 'Paper monitoring criteria met' : 'Collecting paper evidence'}
               </span>
             </div>
           </div>
@@ -138,7 +142,7 @@ export default function PaperTradingPage() {
                     <th className="py-2 px-3">Entry</th>
                     <th className="py-2 px-3">Status</th>
                     <th className="py-2 px-3">Outcome</th>
-                    <th className="py-2 px-3">P&L</th>
+                    <th className="py-2 px-3">Gross P&L</th>
                   </tr>
                 </thead>
                 <tbody>

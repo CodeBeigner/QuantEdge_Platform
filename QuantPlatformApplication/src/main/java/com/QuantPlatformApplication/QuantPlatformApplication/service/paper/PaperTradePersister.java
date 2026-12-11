@@ -1,5 +1,6 @@
 package com.QuantPlatformApplication.QuantPlatformApplication.service.paper;
 
+import org.springframework.transaction.annotation.Transactional;
 import com.QuantPlatformApplication.QuantPlatformApplication.engine.model.Action;
 import com.QuantPlatformApplication.QuantPlatformApplication.engine.model.RiskCheckResult;
 import com.QuantPlatformApplication.QuantPlatformApplication.engine.model.TradeSignal;
@@ -30,7 +31,7 @@ public class PaperTradePersister {
 
     private final TradeLogRepository tradeLogRepo;
 
-    @org.springframework.transaction.annotation.Transactional
+    @Transactional
     public Long persist(TradeSignal signal, RiskCheckResult risk, double metaProb) {
         if (!risk.isApproved() || !tradeLogRepo.lockPaperEntryPermission()) {
             throw new IllegalStateException("Paper entry is paused or risk approval is missing");

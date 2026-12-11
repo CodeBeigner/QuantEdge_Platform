@@ -1,5 +1,6 @@
 package com.QuantPlatformApplication.QuantPlatformApplication.client;
 
+import reactor.core.publisher.Mono;
 import com.QuantPlatformApplication.QuantPlatformApplication.engine.model.Candle;
 import com.QuantPlatformApplication.QuantPlatformApplication.engine.model.TimeFrame;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -39,6 +40,12 @@ public class BinanceHistoricalClient {
             .codecs(c -> c.defaultCodecs().maxInMemorySize(5 * 1024 * 1024))
             .build();
         this.objectMapper = new ObjectMapper();
+    }
+
+    public Mono<JsonNode> depth(String symbol) {
+        return webClient.get().uri(b -> b.path("/fapi/v1/depth").queryParam("symbol", symbol)
+                        .queryParam("limit", 10).build())
+                .retrieve().bodyToMono(JsonNode.class).timeout(Duration.ofSeconds(6));
     }
 
     /**

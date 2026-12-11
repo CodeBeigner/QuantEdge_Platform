@@ -1,5 +1,6 @@
 package com.QuantPlatformApplication.QuantPlatformApplication.service;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import com.QuantPlatformApplication.QuantPlatformApplication.model.entity.MarketDataEntity;
 import com.QuantPlatformApplication.QuantPlatformApplication.repository.MarketDataRepository;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -25,7 +26,7 @@ import java.util.*;
  */
 @Slf4j
 @Service
-@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "quantedge.demo-ticks.enabled", havingValue = "true")
+@ConditionalOnProperty(name = "quantedge.demo-ticks.enabled", havingValue = "true")
 public class PricePublisherService {
 
     private final SimpMessagingTemplate messagingTemplate;

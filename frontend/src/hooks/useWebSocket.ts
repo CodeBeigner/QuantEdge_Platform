@@ -11,11 +11,13 @@ export function useWebSocket() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let stompClient: any = null;
 
+    let disposed = false;
     const connect = async () => {
       try {
         const { Client } = await import('@stomp/stompjs');
         const SockJS = (await import('sockjs-client')).default;
 
+        if (disposed) return;
         stompClient = new Client({
           webSocketFactory: () => new SockJS('/ws'),
           reconnectDelay: 5000,
@@ -25,6 +27,9 @@ export function useWebSocket() {
             stompClient.subscribe('/topic/prices', (msg: any) => {
               try {
                 const tick = JSON.parse(msg.body as string);
+                tick.timestamp ??= tick.time;
+                if (typeof tick.symbol !== 'string' || !Number.isFinite(tick.price)
+                    || !Number.isFinite(Date.parse(tick.timestamp))) return;
                 setPrices((prev) => ({ ...prev, [tick.symbol]: tick }));
               } catch (e) { console.error('Failed to parse price message:', e); }
             });
@@ -36,6 +41,7 @@ export function useWebSocket() {
               } catch (e) { console.error('Failed to parse agent message:', e); }
             });
           },
+          onWebSocketClose: () => setConnected(false),
           onDisconnect: () => setConnected(false),
           onStompError: () => setConnected(false),
         });
@@ -49,6 +55,7 @@ export function useWebSocket() {
 
     connect();
     return () => {
+      disposed = true;
       if (stompClient) stompClient.deactivate();
     };
   }, []);

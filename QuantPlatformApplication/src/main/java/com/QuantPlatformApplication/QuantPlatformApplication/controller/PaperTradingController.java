@@ -1,5 +1,6 @@
 package com.QuantPlatformApplication.QuantPlatformApplication.controller;
 
+import org.springframework.beans.factory.annotation.Value;
 import com.QuantPlatformApplication.QuantPlatformApplication.model.entity.TradeLog;
 import com.QuantPlatformApplication.QuantPlatformApplication.repository.TradeLogRepository;
 import com.QuantPlatformApplication.QuantPlatformApplication.service.paper.PaperMetricsService;
@@ -26,7 +27,7 @@ public class PaperTradingController {
     private final PaperMetricsService metrics;
     private final TradeLogRepository tradeLogRepo;
 
-    @org.springframework.beans.factory.annotation.Value("${quantedge.scheduling.enabled:true}")
+    @Value("${quantedge.scheduling.enabled:true}")
     private boolean schedulingEnabled;
 
     @GetMapping("/automation")
