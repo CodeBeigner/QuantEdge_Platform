@@ -25,6 +25,7 @@ import java.util.*;
  */
 @Slf4j
 @Service
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "quantedge.demo-ticks.enabled", havingValue = "true")
 public class PricePublisherService {
 
     private final SimpMessagingTemplate messagingTemplate;
@@ -75,8 +76,8 @@ public class PricePublisherService {
                 payload.put("volume", 10000 + rng.nextInt(90000));
                 payload.put("timestamp", Instant.now().toString());
 
-                messagingTemplate.convertAndSend("/topic/prices/" + symbol, payload);
-                messagingTemplate.convertAndSend("/topic/prices", payload);
+                messagingTemplate.convertAndSend("/topic/demo-prices/" + symbol, payload);
+                messagingTemplate.convertAndSend("/topic/demo-prices", payload);
 
                 meterRegistry.counter("quantedge.ticks.total", "type", "published").increment();
             }

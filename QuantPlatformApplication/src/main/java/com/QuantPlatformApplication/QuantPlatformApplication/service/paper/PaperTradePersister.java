@@ -30,7 +30,14 @@ public class PaperTradePersister {
 
     private final TradeLogRepository tradeLogRepo;
 
+    @org.springframework.transaction.annotation.Transactional
     public Long persist(TradeSignal signal, RiskCheckResult risk, double metaProb) {
+        if (!risk.isApproved() || !tradeLogRepo.lockPaperEntryPermission()) {
+            throw new IllegalStateException("Paper entry is paused or risk approval is missing");
+        }
+        if (tradeLogRepo.existsByUserIdAndSymbolAndStatus(SYSTEM_PAPER_USER_ID, signal.getSymbol(), "OPEN")) {
+            throw new IllegalStateException("An open paper position already exists for " + signal.getSymbol());
+        }
         String direction = signal.getAction() == Action.BUY ? "LONG" : "SHORT";
         Map<String, Object> explanation = new HashMap<>();
         explanation.put("bias", signal.getBiasExplanation());

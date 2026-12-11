@@ -10,6 +10,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Collections;
 import java.util.List;
 
@@ -40,9 +42,23 @@ public class MultiTimeFrameDataBuilder {
     private final IndicatorCalculator indicatorCalculator;
 
     public MultiTimeFrameData build(String symbol, LocalDate asOf) {
+        return build(symbol, asOf, null);
+    }
+
+    public MultiTimeFrameData buildAt(String symbol, Instant cutoff) {
+        return build(symbol, LocalDate.ofInstant(cutoff, ZoneOffset.UTC), cutoff);
+    }
+
+    private MultiTimeFrameData build(String symbol, LocalDate asOf, Instant cutoff) {
         List<Candle> c15 = safeFetch(symbol, "15m", asOf.minusDays(LOOKBACK_DAYS_15M), asOf);
         List<Candle> c1h = safeFetch(symbol, "1h",  asOf.minusDays(LOOKBACK_DAYS_1H),  asOf);
         List<Candle> c4h = safeFetch(symbol, "4h",  asOf.minusDays(LOOKBACK_DAYS_4H),  asOf);
+
+        if (cutoff != null) {
+            c15 = freshBars(c15, TimeFrame.M15, cutoff);
+            c1h = freshBars(c1h, TimeFrame.H1, cutoff);
+            c4h = freshBars(c4h, TimeFrame.H4, cutoff);
+        }
 
         IndicatorSnapshot i15 = c15.isEmpty() ? null : indicatorCalculator.calculate(c15, TimeFrame.M15);
         IndicatorSnapshot i1h = c1h.isEmpty() ? null : indicatorCalculator.calculate(c1h, TimeFrame.H1);
@@ -69,6 +85,24 @@ public class MultiTimeFrameDataBuilder {
             .openInterestChange24h(0.0)
             .longShortRatio(0.0)
             .build();
+    }
+
+    /** Require a contiguous warmup ending at the most recent closed interval. */
+    static List<Candle> freshBars(List<Candle> bars, TimeFrame timeframe, Instant cutoff) {
+        long interval = timeframe.getMinutes() * 60L;
+        long boundary = Math.floorDiv(cutoff.getEpochSecond(), interval) * interval;
+        int end = bars.size();
+        while (end > 0 && bars.get(end - 1).timestamp().getEpochSecond() >= boundary) end--;
+        long expected = boundary - interval;
+        int start = end;
+        while (start > 0 && bars.get(start - 1).timestamp().equals(Instant.ofEpochSecond(expected))) {
+            start--;
+            expected -= interval;
+        }
+        if (end - start < IndicatorCalculator.MIN_CANDLES) {
+            throw new IllegalStateException("Missing recent closed " + timeframe + " candles");
+        }
+        return bars.subList(start, end);
     }
 
     private List<Candle> safeFetch(String symbol, String tf, LocalDate from, LocalDate to) {

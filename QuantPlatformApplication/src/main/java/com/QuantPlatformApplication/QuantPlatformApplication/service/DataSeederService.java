@@ -41,9 +41,12 @@ public class DataSeederService implements CommandLineRunner {
         this.agentRepo = agentRepo;
     }
 
+    @org.springframework.beans.factory.annotation.Value("${quantedge.demo-market-data.enabled:false}")
+    private boolean seedDemoMarketData;
+
     @Override
     public void run(String... args) {
-        seedMarketData();
+        if (seedDemoMarketData) seedMarketData();
         seedStrategies();
         seedAgents();
     }

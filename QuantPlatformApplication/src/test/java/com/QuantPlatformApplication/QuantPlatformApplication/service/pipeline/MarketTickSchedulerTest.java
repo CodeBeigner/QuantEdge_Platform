@@ -25,7 +25,7 @@ class MarketTickSchedulerTest {
         MultiTimeFrameDataBuilder builder = mock(MultiTimeFrameDataBuilder.class);
         StrategyOrchestrator orchestrator = mock(StrategyOrchestrator.class);
         MultiTimeFrameData data = MultiTimeFrameData.builder().symbol("BTCUSDT").currentPrice(42000).build();
-        when(builder.build(anyString(), any())).thenReturn(data);
+        when(builder.buildAt(anyString(), any())).thenReturn(data);
 
         MarketTickScheduler scheduler = new MarketTickScheduler(
             builder, orchestrator, mock(TradeLogRepository.class), List.of("BTCUSDT", "ETHUSDT"),
@@ -33,8 +33,8 @@ class MarketTickSchedulerTest {
 
         scheduler.runOnce();
 
-        verify(builder).build(eq("BTCUSDT"), any());
-        verify(builder).build(eq("ETHUSDT"), any());
+        verify(builder).buildAt(eq("BTCUSDT"), any());
+        verify(builder).buildAt(eq("ETHUSDT"), any());
         verify(orchestrator, times(2)).evaluateStrategies(
             any(), anyDouble(), anyDouble(), anyDouble(), anyDouble(), any(Set.class), any(), anyString());
     }
@@ -43,8 +43,8 @@ class MarketTickSchedulerTest {
     void runOnce_continuesOnPerSymbolFailure() {
         MultiTimeFrameDataBuilder builder = mock(MultiTimeFrameDataBuilder.class);
         StrategyOrchestrator orchestrator = mock(StrategyOrchestrator.class);
-        when(builder.build(eq("BTCUSDT"), any())).thenThrow(new RuntimeException("db down"));
-        when(builder.build(eq("ETHUSDT"), any())).thenReturn(
+        when(builder.buildAt(eq("BTCUSDT"), any())).thenThrow(new RuntimeException("db down"));
+        when(builder.buildAt(eq("ETHUSDT"), any())).thenReturn(
             MultiTimeFrameData.builder().symbol("ETHUSDT").currentPrice(2500).build());
 
         MarketTickScheduler scheduler = new MarketTickScheduler(

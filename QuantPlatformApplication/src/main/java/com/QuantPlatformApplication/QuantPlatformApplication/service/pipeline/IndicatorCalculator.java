@@ -10,7 +10,7 @@ import java.util.List;
 @Component
 public class IndicatorCalculator {
 
-    private static final int MIN_CANDLES = 50;
+    static final int MIN_CANDLES = 50;
     private static final int EMA_SHORT = 21;
     private static final int EMA_LONG = 50;
     private static final int RSI_PERIOD = 14;

@@ -15,7 +15,7 @@ import com.QuantPlatformApplication.QuantPlatformApplication.repository.TradeLog
 import java.util.List;
 
 /**
- * Live paper-trading driver. Fires every 15 minutes on :00 :15 :30 :45 UTC,
+ * Live paper-trading driver. Fires one minute after each quarter-hour UTC,
  * builds MultiTimeFrameData for each active symbol from Postgres, and invokes
  * StrategyOrchestrator.evaluateStrategies.
  *
@@ -24,7 +24,7 @@ import java.util.List;
  *   quantedge.paper.balance     (default 500.0)
  *   quantedge.paper.peakEquity  (default 500.0)
  *   quantedge.paper.mode        (default AUTONOMOUS)
- *   quantedge.paper.cron        (default "0 0/15 * * * *")  — 15m cadence
+ *   quantedge.paper.cron        (default "0 1/15 * * * *")  — 15m cadence
  */
 @Slf4j
 @Component
@@ -68,20 +68,21 @@ public class MarketTickScheduler {
         this.executionMode = executionMode;
     }
 
-    @Scheduled(cron = "${quantedge.paper.cron:0 0/15 * * * *}", zone = "UTC")
+    @Scheduled(cron = "${quantedge.paper.cron:0 1/15 * * * *}", zone = "UTC")
     public void onTick() {
         log.info("MarketTickScheduler firing for {}", symbols);
         runOnce();
     }
 
     /** Exposed for tests and manual admin triggers. */
-    public void runOnce() {
-        LocalDate asOf = LocalDate.now(java.time.ZoneOffset.UTC);
+    public synchronized void runOnce() {
+        var cutoff = java.time.Instant.now();
+        LocalDate asOf = LocalDate.ofInstant(cutoff, java.time.ZoneOffset.UTC);
         for (String symbol : symbols) {
             String trimmed = symbol.trim();
             if (trimmed.isEmpty()) continue;
             try {
-                MultiTimeFrameData data = builder.build(trimmed, asOf);
+                MultiTimeFrameData data = builder.buildAt(trimmed, cutoff);
                 var state = AccountStateTracker.restore(ledger.findByUserIdOrderByCreatedAtDesc(0L),
                     balance, peakEquity, asOf);
                 orchestrator.evaluateStrategies(

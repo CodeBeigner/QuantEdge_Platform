@@ -24,6 +24,24 @@ class PaperLedgerIntegrationTest {
     @Autowired TradeLogRepository ledger;
     @Autowired PaperTradePersister persister;
 
+    @Autowired org.springframework.jdbc.core.JdbcTemplate db;
+
+    @Test
+    void pausedLedgerBlocksEntriesAndPreservesExistingExits() {
+        var signal = TradeSignal.builder().symbol("PAUSE_FIXTURE").action(Action.BUY)
+            .entryPrice(100).stopLossPrice(99).takeProfitPrice(102).strategyName("Paused").confidence(.8).build();
+        var approved = risk.evaluate(signal.toTradeRequest(), 500, 500, 0, 0, Set.of(), RiskParameters.builder().build());
+        persister.persist(signal, approved, Double.NaN);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> persister.persist(signal, approved, Double.NaN))
+                .hasMessageContaining("already exists");
+        db.update("UPDATE paper_entry_control SET allow_entries = false WHERE id = 1");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> persister.persist(signal, approved, Double.NaN))
+                .hasMessageContaining("paused");
+        var open = ledger.findByUserIdAndSymbolAndStatus(0L, "PAUSE_FIXTURE", "OPEN").getFirst();
+        persister.markClosed(open.getTradeId(), 99, "SL", -5);
+        assertThat(ledger.findByTradeId(open.getTradeId()).orElseThrow().getStatus()).isEqualTo("CLOSED");
+    }
+
     @Test
     void fractionalFillAndExitReachTheNextRiskEvaluation() {
         var signal = TradeSignal.builder().symbol("TEST_PERP").action(Action.BUY)

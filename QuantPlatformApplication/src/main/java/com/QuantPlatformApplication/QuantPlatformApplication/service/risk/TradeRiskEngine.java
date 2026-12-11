@@ -21,6 +21,13 @@ public class TradeRiskEngine {
                                     Set<String> openPositionSymbols, RiskParameters params) {
 
         // Early guards: non-tradeable action, invalid balance/equity, invalid prices
+        if (!Double.isFinite(currentBalance) || !Double.isFinite(peakEquity)
+                || !Double.isFinite(currentExposure) || currentExposure < 0
+                || !Double.isFinite(dailyRealizedLoss) || dailyRealizedLoss < 0
+                || !Double.isFinite(request.getEntryPrice()) || !Double.isFinite(request.getTakeProfitPrice())
+                || !Double.isFinite(request.getStopLossPrice()) || request.getAction() == null) {
+            return RiskCheckResult.reject(List.of("Invalid price, action or account state"));
+        }
         if (request.getAction() == Action.HOLD) {
             return RiskCheckResult.reject(List.of("HOLD action is not a tradeable request"));
         }
@@ -49,6 +56,10 @@ public class TradeRiskEngine {
         double riskAmount = currentBalance * params.getRiskPerTradePct();
         double positionSize = riskAmount / stopDistance;
         double notionalValue = positionSize * request.getEntryPrice();
+
+        if (!Double.isFinite(notionalValue) || notionalValue <= 0 || !Double.isFinite(riskAmount)) {
+            return RiskCheckResult.reject(List.of("Invalid position size"));
+        }
 
         // CHECK: Risk-reward ratio (validate TP direction)
         boolean isLong = request.getAction() == Action.BUY;

@@ -26,6 +26,14 @@ public class PaperTradingController {
     private final PaperMetricsService metrics;
     private final TradeLogRepository tradeLogRepo;
 
+    @org.springframework.beans.factory.annotation.Value("${quantedge.scheduling.enabled:true}")
+    private boolean schedulingEnabled;
+
+    @GetMapping("/automation")
+    public Map<String, Boolean> automation() {
+        return Map.of("schedulerEnabled", schedulingEnabled, "entriesAllowed", tradeLogRepo.paperEntriesAllowed());
+    }
+
     @GetMapping("/metrics")
     public ResponseEntity<Map<String, Object>> getMetrics(
             @RequestParam(defaultValue = "28") int windowDays) {
