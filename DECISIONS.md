@@ -17,3 +17,7 @@ The baseline registered two external broker adapters by default and the browser 
 ## Carry paper risk between scheduled evaluations
 
 The old scheduler supplied zero exposure, zero daily realized loss and an empty position set at every tick. Reconstruct these inputs from the persisted system paper ledger before each symbol. The restart regression recovers a 525 balance, 540 high-water mark, 15 daily realized loss and 5 open entry notional from a 500 starting balance. The full Java suite passed 141 tests against a repo-local PostgreSQL 15 cluster, including the application-context tests. Broker adapters remain off in that profile.
+
+## Persist a fractional system fill once
+
+A PostgreSQL lifecycle test exposed a missing foreign-key owner for system paper trades. The automated router also rounded fractional contracts in the manual order book and could log a fill after rejection. Reserve a non-login ledger owner in migration V24, and use the fractional trade log as the single simulated book for the scheduler. Its integration test opens 0.01 contracts, rejects a duplicate signal and restores a 495 balance after a 5 loss. Stops take precedence if a completed post-entry candle touches both barriers. The manual order API remains a separate book.

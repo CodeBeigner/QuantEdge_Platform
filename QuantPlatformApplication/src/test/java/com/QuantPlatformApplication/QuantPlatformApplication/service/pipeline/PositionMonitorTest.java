@@ -33,11 +33,11 @@ class PositionMonitorTest {
             .stopLossPrice(BigDecimal.valueOf(sl))
             .takeProfitPrice(BigDecimal.valueOf(tp))
             .positionSize(BigDecimal.valueOf(0.01))
-            .status("OPEN").build();
+            .openedAt(Instant.now().minusSeconds(3600)).status("OPEN").build();
     }
 
     private Candle bar(double high, double low) {
-        return new Candle(Instant.now(), high - 1, high, low, (high + low) / 2, 100.0, TimeFrame.M15);
+        return new Candle(Instant.now().minusSeconds(1800), high - 1, high, low, (high + low) / 2, 100.0, TimeFrame.M15);
     }
 
     @Test
