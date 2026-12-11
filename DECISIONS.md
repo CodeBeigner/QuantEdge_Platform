@@ -71,3 +71,15 @@ Use one navigation layout on all ten workspace destinations and plot the four me
 ## Check trading screens at narrow and desktop widths
 
 Use wrapping controls, scrollable data tables and full-height expanded trade details. On Apple M4 Pro, 14 cores, 48 GiB RAM, isolated Chromium rendered all 12 routes at 320, 390 and 1360 pixels wide. Twelve additional checks covered the ledger, trade log, portfolio risk and settings with a populated fixture. Across 48 checks there were zero uncaught page errors or horizontal page overflows. The 25 frontend regression tests and lint passed. Account, market and portfolio responses were fixtures. Qualification used the checked-in evidence.
+
+## Move intrabar decisions onto a quote stream
+
+Use a persistent Binance BTCUSDT book ticker and preserve the candle scheduler for candle strategies. On Apple M4 Pro, 14 cores and 48 GiB RAM, 35,948 active evaluations ran in 85.4 seconds. Final-window local decision p50/p99 was 2.17/54.92 µs. Sampled feed delay had a 62 ms median. This run supports keeping Java and prioritizing market-data and execution realism. [Measurements and sources](docs/QUOTE-SESSION.md)
+
+## Bound paper orders with venue filters and workspace risk
+
+A $25 proposed size failed the observed $50 minimum notional. Apply the current market lot, price tick and notional filters, cap each entry at 25% of paper equity and $150, and honor the shared risk limits. Two 0.002 BTC round trips on Apple M4 Pro, 14 cores and 48 GiB RAM lost $0.3107 after modeled costs. Keep book pressure experimental pending independent qualification.
+
+## Separate the operator Stop quota from dashboard polling
+
+The initial end-to-end run exhausted the shared 100-request window. Reserve a principal-specific quota for Stop. The regression test exercised an exhausted ordinary quota and the final browser test confirmed Stop left a flat, disarmed ledger. Apple M4 Pro, 14 cores, 48 GiB RAM. The final run passed 162 backend tests and 26 frontend tests.

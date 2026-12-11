@@ -60,6 +60,7 @@ public class SecurityConfig {
                         // Admin endpoints — always require authentication
                         // (declared before permitAll list so it can't be widened by accident)
                         .requestMatchers(org.springframework.http.HttpMethod.PUT, "/api/v1/risk-config", "/api/v1/risk-config/**").authenticated()
+                        .requestMatchers("/api/v1/paper/quote-session/**", "/api/v1/paper/quote-session").authenticated()
                         .requestMatchers("/api/v1/admin/**").authenticated()
 
                         // Public endpoints — no token required

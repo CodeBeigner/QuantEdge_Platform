@@ -34,7 +34,8 @@ beforeEach(() => {
   sent = [];
   replies.clear();
   for (const [path, value] of Object.entries({ '/api/v1/risk-config': limits, '/api/v1/system/health': health,
-    '/api/v1/paper/metrics': metrics, '/api/v1/trade-logs': [], '/api/v1/paper/trades': [],
+    '/api/v1/paper/quote-session': { enabled: false, armed: false, openPosition: false,
+      feed: 'Disabled', evaluated: 0, rejected: 0 }, '/api/v1/paper/metrics': metrics, '/api/v1/trade-logs': [], '/api/v1/paper/trades': [],
     '/api/v1/backtests/multi-tf/candles': [], '/api/v1/agents': [], '/api/v1/paper/automation':
       { schedulerEnabled: true, entriesAllowed: false }, '/api/v1/market-data/depth/BTCUSDT': { bids: [], asks: [] }
   })) replies.set(path, value);
@@ -44,6 +45,12 @@ beforeEach(() => {
       const body = JSON.parse(String(options.body));
       sent.push({ path, body });
       replies.set(path, { ...limits, ...body });
+    }
+    if (options?.method === 'POST' && path.startsWith('/api/v1/paper/quote-session/')) {
+      sent.push({ path, body: null });
+      const state = { ...(replies.get('/api/v1/paper/quote-session') as object), armed: path.endsWith('/start') };
+      replies.set('/api/v1/paper/quote-session', state);
+      replies.set(path, state);
     }
     const value = replies.get(path);
     return new Response(JSON.stringify(value ?? { error: 'Fixture unavailable' }),
@@ -115,6 +122,19 @@ it('distinguishes an empty paper observation window from measured performance', 
   expect(content()).toContain('Awaiting data');
   expect(content()).toContain('No paper positions have been recorded yet');
   expect(host.querySelector('[aria-label="Close notifications"]')).toBeNull();
+});
+
+it('starts and stops a paper session once per operator click', async () => {
+  replies.set('/api/v1/paper/quote-session', { enabled: true, armed: false, feed: 'Receiving',
+    evaluated: 0, rejected: 0, bid: 100, ask: 100.01, openPosition: false });
+  await open('/paper-trading');
+  const button = () => host.querySelector<HTMLButtonElement>('.quote-control')!;
+  await until(() => expect(button()?.disabled).toBe(false));
+  await click(button());
+  await until(() => expect(button().textContent).toContain('Stop paper trading'));
+  await click(button());
+  await until(() => expect(button().textContent).toContain('Start paper trading'));
+  expect(sent.map(r => r.path)).toEqual(['/api/v1/paper/quote-session/start', '/api/v1/paper/quote-session/stop']);
 });
 
 it('reports alert-only automation on the public dashboard', async () => {

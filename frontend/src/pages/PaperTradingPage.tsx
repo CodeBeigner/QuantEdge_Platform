@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowUpRight, Check, Minus, X, TrendingUp, TrendingDown, BookOpen, CalendarDays } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { QuoteSessionPanel } from '@/components/QuoteSessionPanel';
 import { api } from '@/services/api';
 import { PageHeader } from '@/components/ui/PageHeader';
 import type { PaperGate, PaperMetrics, PaperTrade } from '@/types/paperTrading';
@@ -11,9 +12,9 @@ function PaperSummary({ metrics }: { metrics: PaperMetrics }) {
   const observed = Math.max(0, Math.min(metrics.windowDays, metrics.observedDays));
   return <section className="paper-summary desk-panel" aria-label="Paper performance">
     <div className="paper-balance">
-      <span className="metric-label">Gross realized P&amp;L</span>
+      <span className="metric-label">Realized paper P&amp;L</span>
       <b className={metrics.totalPnl < 0 ? 'loss' : metrics.totalPnl > 0 ? 'gain' : ''}>{currency.format(metrics.totalPnl)}</b>
-      <p>Simulated fills at candle prices. Fees, slippage and funding are excluded.</p>
+      <p>Quote fills include modeled fees and slippage. Candle fills are gross. Both exclude funding.</p>
     </div>
     <div className="paper-coverage"><div className="coverage-label"><CalendarDays size={16}/><h2>Observation window</h2></div>
       <div className="coverage-total"><strong>{observed}</strong><span> / {metrics.windowDays} days</span></div>
@@ -90,6 +91,7 @@ export default function PaperTradingPage() {
       <PageHeader title="Paper trading" subtitle="Simulated performance over the last 28 days.">
         <Link className="desk-button" to="/dashboard">Strategy qualification<ArrowUpRight size={15}/></Link>
       </PageHeader>
+      <QuoteSessionPanel />
       {metrics.isLoading && <p role="status">Loading paper metrics…</p>}
       {metrics.isError && <p role="alert">Paper metrics could not be refreshed. <button onClick={() => metrics.refetch()}>Retry</button></p>}
       {metrics.data && (
@@ -120,7 +122,7 @@ export default function PaperTradingPage() {
                     <th className="py-2 px-3">Entry</th>
                     <th className="py-2 px-3">Status</th>
                     <th className="py-2 px-3">Outcome</th>
-                    <th className="py-2 px-3">Gross P&L</th>
+                    <th className="py-2 px-3">Realized P&L</th>
                   </tr>
                 </thead>
                 <tbody>

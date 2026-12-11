@@ -48,6 +48,20 @@ class PaperWorkspaceHttpTest {
     }
 
     @Test
+    void quoteControlRequiresOperatorAndNeverArmsWithoutFreshData() throws Exception {
+        var endpoint = "/api/v1/paper/quote-session";
+        http.perform(post(endpoint + "/start")).andExpect(status().isUnauthorized());
+        users.saveAndFlush(User.builder().name("Operator").email("operator@example.invalid").passwordHash("unused").build());
+        users.saveAndFlush(User.builder().name("Viewer").email("viewer@example.invalid").passwordHash("unused").build());
+        String viewer = "Bearer " + tokens.generateToken("viewer@example.invalid");
+        String operator = "Bearer " + tokens.generateToken("operator@example.invalid");
+        http.perform(post(endpoint + "/stop").header("Authorization", viewer)).andExpect(status().isForbidden());
+        http.perform(post(endpoint + "/start").header("Authorization", operator)).andExpect(status().isConflict());
+        http.perform(post(endpoint + "/stop").header("Authorization", operator)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.armed").value(false));
+    }
+
+    @Test
     void replaysTwelveCompleteDaysFromTheCache() throws Exception {
         db.update("""
             INSERT INTO market_data (time,symbol,timeframe,open,high,low,close,volume)

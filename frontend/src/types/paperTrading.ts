@@ -43,3 +43,23 @@ export interface PaperTrade {
   openedAt: string;
   closedAt: string | null;
 }
+
+export interface QuoteSessionStatus {
+  enabled: boolean;
+  armed: boolean;
+  openPosition: boolean;
+  feed: string;
+  message: string;
+  received: number;
+  rejected: number;
+  evaluated: number;
+  fills: number;
+  arrivalLagMs: number | null;
+  ageMs: number | null;
+  bid: number | null;
+  ask: number | null;
+  imbalance: number | null;
+  p50Us: number | null;
+  p99Us: number | null;
+  lastCommitUs: number | null;
+}
