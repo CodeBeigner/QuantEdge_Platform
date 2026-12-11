@@ -60,12 +60,22 @@ class QuoteLedgerIntegrationTest {
     }
     @Autowired jakarta.persistence.EntityManager entityManager;
 
+    @Test void openStopExposureReservesTheDailyLossBudget() {
+        db.update("""
+            INSERT INTO trade_logs(user_id,trade_id,symbol,direction,strategy_name,entry_price,stop_loss_price,
+                take_profit_price,status,position_size) VALUES (0,'r3-open','OTHER','LONG','existing',100,75,175,'OPEN',1)
+            """);
+        assertThat(ledger.enter(quote(1,100,40)).filled()).isFalse();
+    }
+
     @Test void executableSpreadCostsAndRecoveryShareTheDurablePaperLedger() {
         var fill = ledger.enter(quote(1, 100, 40));
         assertThat(fill.filled()).isTrue();
         trades.flush();
         assertThat(ledger.enter(quote(2, 100, 40)).filled()).isFalse();
         var position = fill.position();
+        assertThat(position.getConfidence()).isNull();
+        assertThat(position.getExplanation().get("book_imbalance")).isInstanceOf(Number.class);
         assertThat(position.getPositionSize().doubleValue() * position.getEntryPrice().doubleValue()).isBetween(50.0, 125.0);
         assertThat(ledger.exit(quote(3, 101, .001), "STOP").filled()).isFalse();
         // A new process starts disarmed and drains even if new entries are globally paused.

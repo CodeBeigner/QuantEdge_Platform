@@ -37,6 +37,7 @@ class PaperWorkspaceHttpTest {
             .andExpect(jsonPath("$.riskPerTradePct").value(0.01))
             .andExpect(jsonPath("$.executionMode").value("AUTONOMOUS"));
         assertThat(configs.count()).isEqualTo(before);
+        assertThat(PaperRiskPolicy.parameters(policy.current()).getMinRiskRewardRatio()).isEqualTo(3);
         http.perform(get("/api/v1/system/health")).andExpect(status().isOk())
             .andExpect(jsonPath("$.components.account.balance").value(500))
             .andExpect(jsonPath("$.components.account.dailyRealizedLoss").value(0))

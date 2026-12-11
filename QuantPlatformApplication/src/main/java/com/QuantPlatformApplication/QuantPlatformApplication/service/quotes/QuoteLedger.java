@@ -58,11 +58,14 @@ public class QuoteLedger {
         if (trades.existsByUserIdAndStrategyNameAndClosedAtAfter(0L, STRATEGY, Instant.now().minusSeconds(30)))
             return new Result(null, "Position cooldown active", false);
         var open = trades.findByUserIdAndStatusOrderByCreatedAtDesc(0L, "OPEN");
-        double exposure = 0;
+        double exposure = 0, reservedRisk = 0;
         Set<String> symbols = new HashSet<>();
         for (var trade : open) {
             if (STRATEGY.equals(trade.getStrategyName())) return new Result(trade, "Position already open", false);
             exposure += trade.getEntryPrice().multiply(trade.getPositionSize()).doubleValue();
+            double price = trade.getEntryPrice().doubleValue(), stop = trade.getStopLossPrice().doubleValue();
+            double riskPerUnit = Math.abs(price - stop) + 2 * Math.max(price, stop) * (FEE + SLIPPAGE);
+            reservedRisk += trade.getPositionSize().doubleValue() * riskPerUnit;
             symbols.add(trade.getSymbol());
         }
         var equity = account.equity(startingBalance, startingPeak, LocalDate.now(ZoneOffset.UTC).atStartOfDay().toInstant(ZoneOffset.UTC));
@@ -71,11 +74,11 @@ public class QuoteLedger {
         double targetR = Math.max(params.getMinRiskRewardRatio(), evidence.targetR());
         var plan = QuoteRiskPlan.at(q.ask(), rules.tick(), targetR);
         double size = plan.size(rules, q, equity.balance(), exposure, params.getMaxEffectiveLeverage(), params.getRiskPerTradePct(),
-            equity.peak() * params.getDailyLossHaltPct() - equity.dailyLoss(),
-            equity.balance() - equity.peak() * (1 - params.getMaxDrawdownPct()));
+            equity.peak() * params.getDailyLossHaltPct() - equity.dailyLoss() - reservedRisk,
+            equity.balance() - equity.peak() * (1 - params.getMaxDrawdownPct()) - reservedRisk);
         if (size <= 0) return new Result(null, "Venue minimum or remaining risk budget blocks entry", false);
         var signal = TradeSignal.builder().symbol(BookQuote.SYMBOL).action(Action.BUY).entryPrice(plan.entry())
-            .stopLossPrice(plan.stop()).takeProfitPrice(plan.target()).confidence(q.imbalance()).strategyName(STRATEGY)
+            .stopLossPrice(plan.stop()).takeProfitPrice(plan.target()).confidence(evidence.lower95()).strategyName(STRATEGY)
             .biasExplanation("Three rising completed minute closes").triggerExplanation("Persistent top-of-book bid imbalance").build();
         var approval = risk.evaluate(signal.toTradeRequest(), equity.balance(), equity.peak(), exposure,
             equity.dailyLoss(), symbols, params, size);
@@ -84,6 +87,12 @@ public class QuoteLedger {
         var bounded = RiskCheckResult.approve(size, size * plan.lossPerUnit(), approval.getEffectiveLeverage(), 1);
         var id = persister.persist(signal, bounded, Double.NaN);
         var trade = trades.findById(id).orElseThrow();
+        if (evidence.closed() < 50) {
+            trade.setConfidence(null);
+            trade.getExplanation().put("confidence", null);
+        }
+        trade.getExplanation().put("confidence_basis", "Lower 95% bound on recent net win rate");
+        trade.getExplanation().put("book_imbalance", q.imbalance());
         trade.getExplanation().put("quote_policy", QuoteRiskPlan.VERSION);
         trade.getExplanation().put("planned_r", plan.rewardR());
         trade.getExplanation().put("planned_loss", size * plan.lossPerUnit());
