@@ -43,3 +43,7 @@ Schedule public Binance synchronization just after each quarter hour and evaluat
 ## Organize the workspace around research and trading
 
 Keep qualification accessible before sign-in and return operators to their selected tool after authentication. Load specialized trading and chart screens on demand, and serve the fonts locally. The main JavaScript file fell from 286.38 kB to 101.52 kB gzip in matched production builds. A DOM check exercised nine workspace links, both annual return series and missing or malformed evidence. A public Binance request returned ten bid and ten ask levels for the market screen. The positions view now reads the paper ledger, and the ticker shows the timestamp of a completed candle. Host for build measurements was Apple M4 Pro, 14 cores and 48 GiB RAM.
+
+## Run one loopback paper stack on the existing Mac
+
+The launcher starts PostgreSQL, Redis, Spring and the dashboard with a persistent local database and dedicated generated application secrets. The local HTTP check returned healthy, listed PAPER as its sole broker and returned 503 for an offline optional service. Stop and restart preserved the candle archive, and the operator could pause and resume new entries. A post-startup sample of 13 workspace processes totaled 647 MiB RSS on Apple M4 Pro, 14 cores, 48 GiB RAM, nominal thermal state, one-minute load 2.59. No cloud subscription is needed for this configuration. [Operating and hosting notes](docs/LOCAL.md)

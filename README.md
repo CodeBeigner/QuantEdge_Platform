@@ -2,6 +2,8 @@
 
 ## Verified paper workflow
 
+For the single-operator Mac setup, run `python3 -IB scripts/local-paper.py --research-paper` in the prepared repository and open the local dashboard. [Setup, pause controls and hosting options](docs/LOCAL.md)
+
 Open the frontend at `/` or `/dashboard` to inspect strategy qualification without signing in. Use Node 22.15 or later, run `npm ci` and `npm run dev` in `frontend/`, or serve the output of `npm run build` as a static single-page app. The dashboard includes the evidence JSON. The authenticated strategy lab, agents and paper ledger require the Spring backend and PostgreSQL.
 
 The evaluated BTCUSDT candidate **failed all four gates** on 2022–2025 data. After costs it returned −15.90% versus +48.70% for holding. The benchmark host was an Apple M4 Pro with 14 cores and 48 GiB RAM. See [results and reproduction](research/RESULTS.md) and [decision criteria](DECISIONS.md).

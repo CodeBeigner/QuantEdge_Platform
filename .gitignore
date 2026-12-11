@@ -45,3 +45,4 @@ ml-service/models/**/latest.json
 
 # Local verification toolchains and market data
 /.tmp/
+/.local-paper/
