@@ -108,11 +108,11 @@ public class BinanceQuoteFeed {
                 if (this != active) return null;
                 if (frame.length() == 0) started = receipt;
                 if (frame.length() + text.length() > 4096) { disconnect(this); return null; }
-                frame.append(text);
+                if (!last || frame.length() != 0) frame.append(text);
                 if (last) {
                     lastReceipt = receipt;
                     failures = 0;
-                    try { session.receive(frame.toString(), started); }
+                    try { session.receive(frame.length() == 0 ? text.toString() : frame.toString(), started); }
                     catch (RuntimeException failure) { disconnect(this); return null; }
                     frame.setLength(0);
                 }
