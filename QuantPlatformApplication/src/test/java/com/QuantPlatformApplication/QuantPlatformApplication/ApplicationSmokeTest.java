@@ -23,7 +23,7 @@ class ApplicationSmokeTest {
     @Autowired private CandleAggregator candleAggregator;
     @Autowired private IndicatorCalculator indicatorCalculator;
     @Autowired private TradeRiskEngine tradeRiskEngine;
-    @Autowired private DeltaExchangeClient deltaExchangeClient;
+    @Autowired private org.springframework.beans.factory.ObjectProvider<DeltaExchangeClient> deltaExchangeClient;
     @Autowired private DeltaExchangeConfig deltaExchangeConfig;
     @Autowired private EncryptionConfig encryptionConfig;
 
@@ -32,7 +32,7 @@ class ApplicationSmokeTest {
         assertNotNull(candleAggregator);
         assertNotNull(indicatorCalculator);
         assertNotNull(tradeRiskEngine);
-        assertNotNull(deltaExchangeClient);
+        org.junit.jupiter.api.Assertions.assertNull(deltaExchangeClient.getIfAvailable());
         assertNotNull(deltaExchangeConfig);
         assertNotNull(encryptionConfig);
     }

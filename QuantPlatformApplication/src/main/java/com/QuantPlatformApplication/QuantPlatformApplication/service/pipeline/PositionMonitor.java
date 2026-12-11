@@ -48,21 +48,24 @@ public class PositionMonitor {
         if (open.isEmpty()) return;
 
         LocalDate asOf = LocalDate.now(ZoneOffset.UTC);
-        LocalDate from = asOf.minusDays(1);
 
         for (TradeLog tl : open) {
             try {
+                LocalDate from = tl.getOpenedAt().atZone(ZoneOffset.UTC).toLocalDate();
                 List<Candle> recent = candleSource.fetch(tl.getSymbol(), "15m", from, asOf);
-                if (recent.isEmpty()) continue;
-                Candle last = recent.get(recent.size() - 1);
-                evaluate(tl, last);
+                var now = java.time.Instant.now();
+                for (Candle bar : recent) {
+                    if (bar.timestamp().isBefore(tl.getOpenedAt())) continue;
+                    if (bar.timestamp().plusSeconds(900).isAfter(now)) break;
+                    if (evaluate(tl, bar)) break;
+                }
             } catch (Exception e) {
                 log.warn("PositionMonitor failed for tradeId={}: {}", tl.getTradeId(), e.getMessage());
             }
         }
     }
 
-    private void evaluate(TradeLog tl, Candle last) {
+    private boolean evaluate(TradeLog tl, Candle last) {
         double entry = tl.getEntryPrice().doubleValue();
         double sl = tl.getStopLossPrice().doubleValue();
         double tp = tl.getTakeProfitPrice().doubleValue();
@@ -71,11 +74,11 @@ public class PositionMonitor {
 
         double exitPrice;
         String outcome;
-        if (isLong && last.high() >= tp) { exitPrice = tp; outcome = "TP"; }
-        else if (isLong && last.low()  <= sl) { exitPrice = sl; outcome = "SL"; }
+        if (isLong && last.low() <= sl) { exitPrice = Math.min(last.open(), sl); outcome = "SL"; }
+        else if (!isLong && last.high() >= sl) { exitPrice = Math.max(last.open(), sl); outcome = "SL"; }
+        else if (isLong && last.high() >= tp) { exitPrice = tp; outcome = "TP"; }
         else if (!isLong && last.low() <= tp) { exitPrice = tp; outcome = "TP"; }
-        else if (!isLong && last.high() >= sl) { exitPrice = sl; outcome = "SL"; }
-        else return; // still open
+        else return false; // still open
 
         double pnl = isLong
             ? (exitPrice - entry) * size
@@ -87,5 +90,6 @@ public class PositionMonitor {
             tl.getDirection(), tl.getSymbol(), exitPrice, outcome, pnl));
         log.info("Closed tradeId={} {} {} @ {} → {} pnl={}",
             tl.getTradeId(), tl.getDirection(), tl.getSymbol(), exitPrice, outcome, pnl);
+        return true;
     }
 }

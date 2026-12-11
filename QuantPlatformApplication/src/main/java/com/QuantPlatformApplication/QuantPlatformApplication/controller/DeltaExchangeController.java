@@ -1,5 +1,7 @@
 package com.QuantPlatformApplication.QuantPlatformApplication.controller;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import com.QuantPlatformApplication.QuantPlatformApplication.config.EncryptionConfig;
 import com.QuantPlatformApplication.QuantPlatformApplication.model.dto.DeltaCredentialRequest;
 import com.QuantPlatformApplication.QuantPlatformApplication.model.entity.DeltaCredential;
@@ -22,6 +24,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/v1/delta")
 @RequiredArgsConstructor
+@ConditionalOnProperty(name = "quantedge.live-execution.enabled", havingValue = "true")
 public class DeltaExchangeController {
 
     private final DeltaExchangeClient client;

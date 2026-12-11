@@ -1,5 +1,7 @@
 package com.QuantPlatformApplication.QuantPlatformApplication.service.delta;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -17,6 +19,7 @@ import java.util.Map;
 
 @Slf4j
 @Component
+@ConditionalOnProperty(name = "quantedge.live-execution.enabled", havingValue = "true")
 public class DeltaExchangeClient {
 
     private final DeltaExchangeConfig config;

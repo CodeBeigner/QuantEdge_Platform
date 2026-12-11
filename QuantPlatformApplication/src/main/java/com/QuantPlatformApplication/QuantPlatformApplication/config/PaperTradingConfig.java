@@ -11,6 +11,12 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class PaperTradingConfig {
 
+    @Configuration
+    @org.springframework.scheduling.annotation.EnableScheduling
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(
+        name = "quantedge.scheduling.enabled", havingValue = "true", matchIfMissing = true)
+    static class Scheduling {}
+
     @Bean
     public RiskParameters riskParameters() {
         return RiskParameters.builder().build();

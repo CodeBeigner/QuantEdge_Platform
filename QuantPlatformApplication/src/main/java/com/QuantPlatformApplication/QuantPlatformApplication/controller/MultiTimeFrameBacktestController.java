@@ -44,9 +44,12 @@ public class MultiTimeFrameBacktestController {
             ? LocalDate.parse((String) request.get("startDate")) : endDate.minusMonths(3);
 
         BacktestConfig.BacktestConfigBuilder cfgBuilder = BacktestConfig.builder()
+            .symbol(symbol)
             .initialCapital(capital)
             .slippageBps(slippage);
-        if (request.get("useMetaFilter") instanceof Boolean umf) cfgBuilder.useMetaFilter(umf);
+        if (Boolean.TRUE.equals(request.get("useMetaFilter"))) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Historical ML scoring requires an as-of model and feature snapshot"));
+        }
         if (request.get("metaThreshold") instanceof Number mt)   cfgBuilder.metaThreshold(mt.doubleValue());
         if (request.get("metaSymbol") instanceof String ms)      cfgBuilder.metaSymbol(ms);
         BacktestConfig config = cfgBuilder.build();

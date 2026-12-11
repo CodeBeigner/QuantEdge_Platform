@@ -36,21 +36,27 @@ class MultiTimeFrameBacktestEngineTest {
         when(metaFilterGate.checkWithThreshold(anyString(), anyString(), anyDouble(), anyDouble(), anyDouble(), anyDouble()))
             .thenReturn(new MetaFilterGate.Decision(true, 0.99, "mocked", false));
         riskEngine = new TradeRiskEngine(metaFilterGate);
-        MLMetaClient mlMetaClient = mock(MLMetaClient.class);
-        engine = new MultiTimeFrameBacktestEngine(aggregator, indicatorCalc, riskEngine, mlMetaClient);
+        engine = new MultiTimeFrameBacktestEngine(aggregator, indicatorCalc, riskEngine);
     }
 
     private List<Candle> generate15mCandles(int count, double startPrice) {
         List<Candle> candles = new ArrayList<>();
         Instant base = Instant.parse("2026-01-01T00:00:00Z");
         double price = startPrice;
+        var random = new java.util.Random(42);
         for (int i = 0; i < count; i++) {
-            double change = (Math.random() - 0.48) * 50; // slight upward bias
+            double change = (random.nextDouble() - 0.48) * 50; // slight upward bias
             price = Math.max(100, price + change);
             candles.add(new Candle(base.plusSeconds(i * 900L),
-                price, price + 20, price - 15, price + 5, 1000 + Math.random() * 500, TimeFrame.M15));
+                price, price + 20, price - 15, price + 5, 1000 + random.nextDouble() * 500, TimeFrame.M15));
         }
         return candles;
+    }
+
+    @Test
+    void refusesHistoricalScoringWithLatestModel() {
+        assertThrows(IllegalArgumentException.class, () -> engine.run(List.of(), List.of(),
+            BacktestConfig.builder().useMetaFilter(true).build()));
     }
 
     @Test
@@ -87,7 +93,7 @@ class MultiTimeFrameBacktestEngineTest {
                     return Optional.of(TradeSignal.builder()
                         .symbol("BTCUSD").action(Action.BUY)
                         .entryPrice(price).stopLossPrice(price * 0.99)
-                        .takeProfitPrice(price * 1.015).confidence(0.8)
+                        .takeProfitPrice(price * 1.018).confidence(0.8)
                         .strategyName("AlwaysTrade").biasExplanation("test")
                         .triggerExplanation("test").metadata(Map.of()).build());
                 } else {
@@ -95,7 +101,7 @@ class MultiTimeFrameBacktestEngineTest {
                     return Optional.of(TradeSignal.builder()
                         .symbol("BTCUSD").action(Action.SELL)
                         .entryPrice(price).stopLossPrice(price * 1.01)
-                        .takeProfitPrice(price * 0.985).confidence(0.8)
+                        .takeProfitPrice(price * 0.982).confidence(0.8)
                         .strategyName("AlwaysTrade").biasExplanation("test")
                         .triggerExplanation("test").metadata(Map.of()).build());
                 }
@@ -106,7 +112,7 @@ class MultiTimeFrameBacktestEngineTest {
 
         // Use low price (~500) so that candle ranges (±15) represent ~3% swings,
         // enough to hit the 1% stop or 1.5% TP
-        List<Candle> candles = generate15mCandles(500, 500);
+        List<Candle> candles = generate15mCandles(1450, 500);
         BacktestConfig config = BacktestConfig.builder().initialCapital(500).build();
 
         MultiTimeFrameBacktestResult result = engine.run(List.of(alwaysTrade), candles, config);

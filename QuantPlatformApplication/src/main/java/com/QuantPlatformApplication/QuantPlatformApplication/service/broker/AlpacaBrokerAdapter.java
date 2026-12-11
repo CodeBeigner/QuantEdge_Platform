@@ -1,5 +1,7 @@
 package com.QuantPlatformApplication.QuantPlatformApplication.service.broker;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -15,6 +17,7 @@ import java.util.Map;
  */
 @Slf4j
 @Component
+@ConditionalOnProperty(name = "quantedge.live-execution.enabled", havingValue = "true")
 public class AlpacaBrokerAdapter implements BrokerAdapter {
 
     private final WebClient webClient;

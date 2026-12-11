@@ -42,3 +42,6 @@ ml-service/models/**/*.pt
 ml-service/models/**/*.meta.json
 ml-service/models/**/latest.json
 .superpowers/
+
+# Local verification toolchains and market data
+/.tmp/

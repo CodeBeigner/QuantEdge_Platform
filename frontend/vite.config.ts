@@ -68,18 +68,20 @@ export default defineConfig({
         target: backendTarget,
         changeOrigin: true,
       },
+      ...(process.env.VITE_ENABLE_LIVE_EXECUTION === 'true' ? {
       '/delta-testnet': {
         target: 'https://cdn-ind.testnet.deltaex.org',
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/delta-testnet/, ''),
+        rewrite: (path: string) => path.replace(/^\/delta-testnet/, ''),
         secure: true,
       },
       '/delta-prod': {
         target: 'https://api.india.delta.exchange',
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/delta-prod/, ''),
+        rewrite: (path: string) => path.replace(/^\/delta-prod/, ''),
         secure: true,
       },
+      } : {}),
     },
   },
 })

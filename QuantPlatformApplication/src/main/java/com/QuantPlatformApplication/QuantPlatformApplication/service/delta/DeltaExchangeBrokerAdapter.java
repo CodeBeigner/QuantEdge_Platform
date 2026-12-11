@@ -1,5 +1,7 @@
 package com.QuantPlatformApplication.QuantPlatformApplication.service.delta;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import com.QuantPlatformApplication.QuantPlatformApplication.config.EncryptionConfig;
 import com.QuantPlatformApplication.QuantPlatformApplication.model.entity.DeltaCredential;
 import com.QuantPlatformApplication.QuantPlatformApplication.repository.DeltaCredentialRepository;
@@ -14,6 +16,7 @@ import java.util.*;
 @Slf4j
 @Component
 @RequiredArgsConstructor
+@ConditionalOnProperty(name = "quantedge.live-execution.enabled", havingValue = "true")
 public class DeltaExchangeBrokerAdapter implements BrokerAdapter {
 
     private final DeltaExchangeClient client;

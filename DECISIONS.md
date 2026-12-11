@@ -1,0 +1,23 @@
+# QuantEdge decisions
+
+## Qualification contract, fixed before inspecting returns
+
+The baseline at 13f7bfd had 234 passing service tests, 137/138 passing Java unit tests, a failed frontend build, and zero published strategy qualifications. Preserve the existing application and add a public paper-research dashboard with reproducible evidence. Manual research remains separate from qualification.
+
+Evaluate one candidate, BTCUSDT USD-M perpetual daily trend (60-day mean, long or cash) with a causal three-state Gaussian HMM regime filter. Fix the 45- and 75-day neighbors now. Fit on the preceding calendar year, trade the following year, and roll from 2022 through 2025. Execute at 08:00 UTC after the prior daily close. Mark equity every eight hours, including actual funding settlements, 5 bp taker fees and 5 bp adverse slippage per side. Use the same instrument, period, starting capital and costs for passive holding.
+
+Require positive after-cost returns in at least three of four annual folds, and at least 30 out-of-sample decision days in each HMM state. Require aggregate Calmar at least 1 and strictly higher than holding. A Calmar of 1 asks for annualized growth at least equal to the largest observed drawdown. Both neighboring parameters must also clear the Calmar hurdle and beat holding. Require the worst drawdown among 2,000 seeded 365-day block-bootstrap paths to be at most 35%. That loss requires about 54% growth to recover. These are screening choices for a paper prototype. Report every gate, failure and sample limitation.
+
+Use one compute thread for the benchmark and four workers for archive retrieval. Reject timing samples when thermal pressure is reported or one-minute load exceeds half the logical cores. Record hardware and load with the output. Keep all archives and dependencies in the checkout.
+
+## Isolate broker credentials and historical scoring
+
+The baseline registered two external broker adapters by default and the browser could load stored Delta keys. Their registration or browser use now requires explicit opt-in. The Java replay rejects historical ML scoring until the model and features support an as-of timestamp. The baseline fee fixture had 500 bars against a 960-bar warmup. A seeded 1,450-bar fixture now reaches fills and exercises the fee assertion.
+
+## Carry paper risk between scheduled evaluations
+
+The old scheduler supplied zero exposure, zero daily realized loss and an empty position set at every tick. Reconstruct these inputs from the persisted system paper ledger before each symbol. The restart regression recovers a 525 balance, 540 high-water mark, 15 daily realized loss and 5 open entry notional from a 500 starting balance. The full Java suite passed 141 tests against a repo-local PostgreSQL 15 cluster, including the application-context tests. Broker adapters remain off in that profile.
+
+## Persist a fractional system fill once
+
+A PostgreSQL lifecycle test exposed a missing foreign-key owner for system paper trades. The automated router also rounded fractional contracts in the manual order book and could log a fill after rejection. Reserve a non-login ledger owner in migration V24, and use the fractional trade log as the single simulated book for the scheduler. Its integration test opens 0.01 contracts, rejects a duplicate signal and restores a 495 balance after a 5 loss. Stops take precedence if a completed post-entry candle touches both barriers. The manual order API remains a separate book.
