@@ -171,7 +171,7 @@ def start(args):
             "SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE": "6", "SPRING_DATASOURCE_HIKARI_MINIMUMIDLE": "1",
             "SPRING_DATA_REDIS_HOST": "127.0.0.1", "SPRING_DATA_REDIS_PORT": str(PORTS["redis"]),
             "QUANTEDGE_SCHEDULING_ENABLED": str(args.research_paper).lower(), "QUANTEDGE_META_RETRAIN_CRON": "-",
-            "QUANTEDGE_PAPER_LOCALOPERATOR": "true", "QUANTEDGE_LIVEEXECUTION_ENABLED": "false", **account_settings,
+            "QUANTEDGE_PAPER_QUOTES_ENABLED": "true", "QUANTEDGE_PAPER_LOCALOPERATOR": "true", "QUANTEDGE_LIVEEXECUTION_ENABLED": "false", **account_settings,
         })
         wait_for(api, "api", lambda: http_ready(PORTS["api"], "/actuator/health"))
         ui = launch("ui", [node, vite, "preview", "--host", "127.0.0.1", "--port", str(PORTS["ui"]), "--strictPort"],

@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import com.QuantPlatformApplication.QuantPlatformApplication.service.quotes.QuoteLedger;
 
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -50,6 +51,7 @@ public class PositionMonitor {
         LocalDate asOf = LocalDate.now(ZoneOffset.UTC);
 
         for (TradeLog tl : open) {
+            if (QuoteLedger.STRATEGY.equals(tl.getStrategyName())) continue;
             try {
                 LocalDate from = tl.getOpenedAt().atZone(ZoneOffset.UTC).toLocalDate();
                 List<Candle> recent = candleSource.fetch(tl.getSymbol(), "15m", from, asOf);

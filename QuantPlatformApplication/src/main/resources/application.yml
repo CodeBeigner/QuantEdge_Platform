@@ -101,3 +101,7 @@ telegram:
 ml:
   feature-collection:
     enabled: ${ML_FEATURE_COLLECTION:false}
+
+quantedge:
+  paper:
+    quotes-enabled: ${QUANTEDGE_PAPER_QUOTES_ENABLED:false}
