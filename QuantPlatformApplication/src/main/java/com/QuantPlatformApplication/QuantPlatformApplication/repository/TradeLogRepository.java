@@ -15,6 +15,7 @@ public interface TradeLogRepository extends JpaRepository<TradeLog, Long> {
     boolean paperEntriesAllowed();
 
     boolean existsByUserIdAndSymbolAndStatus(Long userId, String symbol, String status);
+    boolean existsByUserIdAndStrategyNameAndClosedAtAfter(Long userId, String strategy, java.time.Instant cutoff);
     Optional<TradeLog> findByTradeId(String tradeId);
     List<TradeLog> findByUserIdAndStatusOrderByCreatedAtDesc(Long userId, String status);
     List<TradeLog> findByUserIdOrderByCreatedAtDesc(Long userId);
