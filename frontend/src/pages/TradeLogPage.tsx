@@ -136,7 +136,8 @@ export default function TradeLogPage() {
 
   function toggleBtnStyle(active: boolean): React.CSSProperties {
     return {
-      padding: '6px 16px',
+      padding: '7px 13px',
+      borderRadius: 6,
       fontSize: 12,
       fontFamily: 'var(--font-mono)',
       fontWeight: 600,
@@ -182,6 +183,7 @@ export default function TradeLogPage() {
             ]).map(({ key, label }) => (
               <button
                 key={key}
+                aria-pressed={outcomeFilter === key}
                 type="button"
                 onClick={() => setOutcomeFilter(key)}
                 style={toggleBtnStyle(outcomeFilter === key)}
@@ -193,6 +195,7 @@ export default function TradeLogPage() {
 
           {/* Strategy dropdown */}
           <select
+            aria-label="Filter trades by strategy"
             value={strategyFilter}
             onChange={(e) => setStrategyFilter(e.target.value)}
             style={{
@@ -284,7 +287,7 @@ export default function TradeLogPage() {
               padding: '80px 24px',
               border: '1px dashed var(--outline-variant)',
               borderRadius: 8,
-              background: 'rgba(26,34,52,0.3)',
+              background: 'var(--surface-container-low)',
               textAlign: 'center',
             }}
           >
@@ -451,6 +454,7 @@ function TradeCard({
             color: 'var(--outline)',
             flexShrink: 0,
             minWidth: 80,
+            maxWidth: '100%', overflowWrap: 'anywhere',
           }}
         >
           {log.tradeId}
@@ -560,16 +564,10 @@ function TradeCard({
       </div>
 
       {/* ── Expanded Content ── */}
-      <div
-        style={{
-          maxHeight: isExpanded ? 1200 : 0,
-          overflow: 'hidden',
-          transition: 'max-height 300ms ease-out',
-        }}
-      >
+      <div hidden={!isExpanded}>
         <div
           style={{
-            padding: '0 16px 16px 40px',
+            padding: '0 16px 16px clamp(16px, 3vw, 40px)',
             borderTop: '1px solid var(--outline-variant)',
           }}
         >
@@ -577,7 +575,7 @@ function TradeCard({
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))',
               gap: 10,
               marginTop: 14,
             }}
@@ -620,7 +618,7 @@ function TradeCard({
               style={{
                 marginTop: 16,
                 padding: '12px 14px',
-                background: 'rgba(10,15,28,0.5)',
+                background: 'var(--surface-container-lowest)',
                 borderRadius: 6,
                 border: '1px solid var(--outline-variant)',
               }}

@@ -34,10 +34,9 @@ function StatusBanner({ health, riskConfig }: { health?: SystemHealth; riskConfi
   const currentDrawdownPct = peakEquity > 0 ? ((peakEquity - balance) / peakEquity) * 100 : 0;
   const drawdownBreached = currentDrawdownPct >= maxDrawdownLimit;
 
-  // We don't have a real-time daily loss value from the API, so we rely on risk engine status
   const isHalted = !riskEngineUp || drawdownBreached || account.dailyRealizedLoss >= peakEquity * riskConfig.dailyLossHaltPct;
 
-  const dotColor = isHalted ? '#ef4444' : '#22c55e';
+  const dotColor = isHalted ? 'var(--error)' : 'var(--tertiary)';
   const label = isHalted
     ? 'Risk limit reached or engine unavailable'
     : 'Within account loss limits';
@@ -48,6 +47,7 @@ function StatusBanner({ health, riskConfig }: { health?: SystemHealth; riskConfi
         width: '100%',
         background: 'var(--surface-container-highest)',
         border: `1px solid ${isHalted ? 'rgba(239,68,68,0.4)' : 'rgba(34,197,94,0.25)'}`,
+        borderRadius: 9,
         padding: '14px 20px',
         display: 'flex',
         alignItems: 'center',
@@ -60,8 +60,6 @@ function StatusBanner({ health, riskConfig }: { health?: SystemHealth; riskConfi
           height: 10,
           borderRadius: '50%',
           background: dotColor,
-          boxShadow: `0 0 8px ${dotColor}`,
-          animation: 'pulse-dot 2s ease-in-out infinite',
           flexShrink: 0,
         }}
       />
@@ -71,17 +69,11 @@ function StatusBanner({ health, riskConfig }: { health?: SystemHealth; riskConfi
           fontWeight: 700,
           fontSize: '0.85rem',
           letterSpacing: '0.06em',
-          color: isHalted ? '#ef4444' : '#22c55e',
+          color: dotColor,
         }}
       >
         {label}
       </span>
-      <style>{`
-        @keyframes pulse-dot {
-          0%, 100% { opacity: 1; transform: scale(1); }
-          50% { opacity: 0.5; transform: scale(0.85); }
-        }
-      `}</style>
     </div>
   );
 }
@@ -222,7 +214,7 @@ export default function RiskPage() {
 
   const isLoading = configLoading || healthLoading;
 
-  if (!isLoading && (!riskConfig || !health)) return <p role="alert">Risk limits or account balances could not be loaded. <button onClick={() => { queryClient.invalidateQueries({ queryKey: ['risk-config'] }); queryClient.invalidateQueries({ queryKey: ['system-health'] }); }}>Retry</button></p>;
+  if (!isLoading && (!riskConfig || !account)) return <p role="alert">Risk limits or account balances could not be loaded. <button onClick={() => { queryClient.invalidateQueries({ queryKey: ['risk-config'] }); queryClient.invalidateQueries({ queryKey: ['system-health'] }); }}>Retry</button></p>;
 
   // Handlers
   function startEdit(row: ParamRow) {
@@ -254,7 +246,7 @@ export default function RiskPage() {
 
   return (
     <div style={{ maxWidth: 1400, margin: '0 auto' }}>
-      <PageHeader title="Risk Management" subtitle="7-CHECK RISK ENGINE // BUDGET MONITORING // CONFIGURABLE PARAMETERS" />
+      <PageHeader title="Risk Management" subtitle="Review account exposure, loss limits and paper risk parameters." />
 
       {/* Status Banner */}
       <StatusBanner health={health} riskConfig={riskConfig} />
@@ -272,7 +264,8 @@ export default function RiskPage() {
               marginTop: 28,
               background: 'var(--surface-container-low)',
               border: '1px solid var(--outline-variant)',
-              padding: '24px 28px 12px',
+              borderRadius: 10,
+              padding: 'clamp(14px, 2vw, 24px)',
             }}
           >
             <h2

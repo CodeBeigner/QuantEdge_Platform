@@ -163,7 +163,7 @@ export function StrategiesPage() {
     <div style={{ color: 'var(--on-surface)' }}>
       <div style={{ maxWidth: 1200, margin: '0 auto' }}>
         {/* ── Top Bar ── */}
-        <PageHeader title="Strategies" subtitle="MULTI-TIMEFRAME // SIGNAL GENERATION">
+        <PageHeader title="Strategies" subtitle="Monitor signals, review trade history and choose how paper entries are routed.">
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             {/* Execution mode toggle */}
             <div style={{ display: 'flex', borderRadius: 6, overflow: 'hidden', border: '1px solid var(--outline-variant)' }}>
@@ -173,6 +173,7 @@ export function StrategiesPage() {
                 return (
                   <button
                     key={mode}
+                    aria-pressed={active}
                     type="button"
                     onClick={() => {
                       if (!active) modeMutation.mutate(mode)
@@ -207,7 +208,6 @@ export function StrategiesPage() {
                   borderRadius: '50%',
                   background: riskConfig ? '#00e479' : '#fbbf24',
                   display: 'inline-block',
-                  boxShadow: riskConfig ? '0 0 6px rgba(0,228,121,0.5)' : '0 0 6px rgba(251,191,36,0.5)',
                 }}
               />
               {riskConfig
@@ -223,7 +223,7 @@ export function StrategiesPage() {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))',
             gap: 16,
             marginBottom: 32,
           }}
@@ -235,7 +235,7 @@ export function StrategiesPage() {
               <div
                 key={card.id}
                 style={{
-                  background: '#1a2235',
+                  background: 'var(--surface-container-low)',
                   borderRadius: 8,
                   borderTop: `3px solid ${card.borderColor}`,
                   padding: 16,

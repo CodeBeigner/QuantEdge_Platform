@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/ui/PageHeader';
 import { useState, useRef, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -46,7 +47,7 @@ function fmtPrice(n: number, symbol: Symbol): string {
 }
 
 /* ─── Shared Inline Styles ─── */
-const cardBg = '#1a2235';
+const cardBg = 'var(--surface-container-low)';
 const monoFont = 'var(--font-mono)';
 const bodyFont = 'var(--font-body)';
 const textMuted = 'var(--outline)';
@@ -74,7 +75,7 @@ function CandlestickChart({ symbol, timeframe }: { symbol: Symbol; timeframe: Ti
     const chart = createChart(containerRef.current, {
       layout: {
         background: { type: ColorType.Solid, color: 'transparent' },
-        textColor: '#8c909f',
+        textColor: '#a1ada1',
         fontFamily: 'IBM Plex Mono, monospace',
         fontSize: 11,
       },
@@ -336,12 +337,12 @@ function OrderBook({ symbol }: { symbol: Symbol }) {
    ─────────────────────────────────────────────────────────────────────────────── */
 function PaperPositions() {
   const query = useQuery({ queryKey: ['market-paper-positions'], queryFn: () => api.getPaperTrades('OPEN'), refetchInterval: 15000 });
-  return <section style={{padding: '1rem', background: cardBg}}>
+  return <section className="desk-panel" style={{padding: '1rem'}}>
     <h2 style={{fontWeight: 600}}>Open paper positions</h2>
     {query.isError ? <p>Paper ledger unavailable.</p> : !query.data ? <p>Loading positions…</p>
       : query.data.length ? <ul>{query.data.map(p => <li key={p.tradeId}>{p.symbol} · {p.direction} · {p.positionSize} at {p.entryPrice}</li>)}</ul>
       : <p>No open paper positions.</p>}
-    <a className="underline" href="/paper-trading">Open paper ledger</a>
+    <a className="desk-inline-link" href="/paper-trading">Open paper ledger</a>
   </section>;
 }
 
@@ -350,7 +351,8 @@ export default function TradePage() {
   const [timeframe, setTimeframe] = useState<Timeframe>('1h');
 
   return (
-    <div className="market-workspace" style={{ display: 'flex', flexDirection: 'column', gap: 8, height: 'calc(100vh - 130px)' }}>
+    <div className="market-workspace" style={{ display: 'flex', flexDirection: 'column', gap: 14, minHeight: 610, height: 'calc(100dvh - 158px)' }}>
+      <PageHeader title="Market depth" subtitle="Binance futures candles and order book depth by instrument." />
       {/* ── TOP: L-Shape Grid ── */}
       <div
         className="trade-grid"
@@ -365,7 +367,7 @@ export default function TradePage() {
       >
         {/* ─ LEFT: Chart Panel ─ */}
         <div style={{
-          background: cardBg,
+          background: cardBg, borderRadius: 10, border: '1px solid var(--outline-variant)',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
@@ -380,6 +382,7 @@ export default function TradePage() {
             {SYMBOLS.map((s) => (
               <button
                 key={s}
+                aria-pressed={symbol === s}
                 onClick={() => setSymbol(s)}
                 style={{
                   padding: '4px 10px',
@@ -397,7 +400,6 @@ export default function TradePage() {
                 {s}
               </button>
             ))}
-            <span style={{ fontFamily: monoFont, fontSize: '0.625rem', color: textMuted, marginLeft: 4 }}>+4 more</span>
           </div>
 
           {/* Timeframe row */}
@@ -408,15 +410,16 @@ export default function TradePage() {
             {TIMEFRAMES.map((tf) => (
               <button
                 key={tf}
+                aria-pressed={timeframe === tf}
                 onClick={() => setTimeframe(tf)}
                 style={{
                   padding: '3px 12px',
                   fontFamily: monoFont,
                   fontSize: '0.625rem',
                   fontWeight: 500,
-                  color: timeframe === tf ? '#fff' : textMuted,
+                  color: timeframe === tf ? 'var(--on-primary)' : textMuted,
                   background: timeframe === tf
-                    ? 'linear-gradient(135deg, var(--primary), var(--primary-container))'
+                    ? 'var(--primary)'
                     : 'transparent',
                   border: 'none',
                   borderRadius: 10,
@@ -455,7 +458,7 @@ export default function TradePage() {
         }}>
           {/* Order Book */}
           <div style={{
-            background: cardBg,
+            background: cardBg, borderRadius: 10, border: '1px solid var(--outline-variant)',
             overflow: 'hidden',
             minHeight: 0,
           }}>
@@ -464,7 +467,7 @@ export default function TradePage() {
 
           {/* Order Entry */}
           <div style={{
-            background: cardBg,
+            background: cardBg, borderRadius: 10, border: '1px solid var(--outline-variant)',
             overflow: 'auto',
           }}>
             <div style={{
@@ -476,7 +479,7 @@ export default function TradePage() {
               </span>
             </div>
             <div style={{padding: 12}}><p>Review wallet balances and derivatives positions in the account viewer.</p>
-              <a className="underline" href="/settings">Open Delta account</a></div>
+              <a className="desk-inline-link" href="/settings">Open Delta account</a></div>
           </div>
         </div>
       </div>
@@ -491,6 +494,7 @@ export default function TradePage() {
         }
         @media (max-width: 768px) {
           .market-workspace { height: auto !important; }
+          .trade-grid > :nth-child(2) { min-height: 325px !important; }
           .trade-grid {
             grid-template-columns: 1fr !important;
             grid-template-rows: 400px auto !important;

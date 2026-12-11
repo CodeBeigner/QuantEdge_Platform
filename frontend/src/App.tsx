@@ -61,7 +61,7 @@ function AppLayout() {
       <main className="desk-main" id="workspace-content" tabIndex={-1} key={location.pathname}>
         <div className="desk-content"><Outlet /></div>
       </main>
-      <CommandPalette open={cmdPaletteOpen} onClose={() => setCmdPaletteOpen(false)} />
+      {cmdPaletteOpen && <CommandPalette onClose={() => setCmdPaletteOpen(false)} />}
       <NotificationPanel open={notifOpen} onClose={() => setNotifOpen(false)} />
     </div>
   );

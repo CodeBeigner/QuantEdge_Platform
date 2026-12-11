@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MaterialIcon } from '@/components/ui/MaterialIcon';
 
@@ -13,11 +13,10 @@ interface Action {
 }
 
 interface CommandPaletteProps {
-  open: boolean;
   onClose: () => void;
 }
 
-export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
+export default function CommandPalette({ onClose }: CommandPaletteProps) {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -43,50 +42,34 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
   }, {});
 
   useEffect(() => {
-    if (open) {
-      setQuery('');
-      setSelectedIndex(0);
-      const trigger = document.activeElement;
-      const frame = requestAnimationFrame(() => inputRef.current?.focus());
-      return () => {
-        cancelAnimationFrame(frame);
-        if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
-      };
-    }
-  }, [open]);
-
-  useEffect(() => { setSelectedIndex(0); }, [query]);
+    const trigger = document.activeElement;
+    inputRef.current?.focus();
+    return () => {
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
+    };
+  }, []);
 
   useEffect(() => {
     const el = listRef.current?.querySelector('[data-selected="true"]');
     el?.scrollIntoView({ block: 'nearest' });
   }, [selectedIndex]);
 
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      switch (e.key) {
-        case 'ArrowDown':
-          e.preventDefault();
-          setSelectedIndex((i) => Math.min(i + 1, filtered.length - 1));
-          break;
-        case 'ArrowUp':
-          e.preventDefault();
-          setSelectedIndex((i) => Math.max(i - 1, 0));
-          break;
-        case 'Enter':
-          e.preventDefault();
-          filtered[selectedIndex]?.onSelect();
-          break;
-        case 'Escape':
-          e.preventDefault();
-          onClose();
-          break;
-      }
-    },
-    [filtered, selectedIndex, onClose]
-  );
-
-  if (!open) return null;
+  function handleKeyDown(e: React.KeyboardEvent) {
+    switch (e.key) {
+      case 'ArrowDown':
+        e.preventDefault();
+        setSelectedIndex((i) => Math.min(i + 1, filtered.length - 1));
+        break;
+      case 'ArrowUp':
+        e.preventDefault();
+        setSelectedIndex((i) => Math.max(i - 1, 0));
+        break;
+      case 'Enter':
+        e.preventDefault();
+        filtered[selectedIndex]?.onSelect();
+        break;
+    }
+  }
 
   let flatIndex = -1;
 
@@ -94,6 +77,9 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
     <div className="overlay-glass" onClick={onClose}>
       <div
         role="dialog" aria-label="Search workspace"
+        onKeyDown={event => {
+          if (event.key === 'Escape') { event.preventDefault(); onClose(); }
+        }}
         className="overlay-glass-content"
         style={{ width: 560, maxWidth: '90vw' }}
         onClick={(e) => e.stopPropagation()}
@@ -103,7 +89,7 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
           ref={inputRef}
           type="text"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => { setQuery(e.target.value); setSelectedIndex(0); }}
           onKeyDown={handleKeyDown}
           aria-label="Search commands and pages"
           placeholder="Search commands, pages..."

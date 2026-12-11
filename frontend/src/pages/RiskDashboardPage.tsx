@@ -1,10 +1,11 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '@/services/api';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { MaterialIcon } from '@/components/ui/MaterialIcon';
 
 interface RiskStatus {
   kill_switch_active: boolean;
+  kill_switch_dir?: string;
   kill_switch_healthy: boolean;
   live_trading: boolean;
   config: Record<string, number>;
@@ -34,59 +35,45 @@ interface SignalEntry {
   failures: string[];
 }
 
+interface Opportunity {
+  asset: string;
+  asset_type: string;
+  price: number;
+  change_24h_pct: number;
+  volume_24h: number;
+  signal_strength: number;
+  reasons: string[];
+}
+
+async function fetchPortfolioRisk() {
+  const [status, portfolio, screen, scanner, budget] = await Promise.all([
+    api.getRiskStatus(), api.getRiskPortfolio(), api.getRiskSignals(),
+    api.getRiskOpportunities(), api.getBudgetStatus(),
+  ]);
+  return {
+    status: status as unknown as RiskStatus,
+    portfolio: portfolio as unknown as PortfolioState,
+    signals: (screen.signals ?? []) as SignalEntry[],
+    opportunities: (scanner.opportunities ?? []) as Opportunity[],
+    budget,
+  };
+}
+
 export default function RiskDashboardPage() {
-  const [status, setStatus] = useState<RiskStatus | null>(null);
-  const [portfolio, setPortfolio] = useState<PortfolioState | null>(null);
-  const [signals, setSignals] = useState<SignalEntry[]>([]);
-  const [opportunities, setOpportunities] = useState<Array<{
-    asset: string; asset_type: string; price: number; change_24h_pct: number;
-    volume_24h: number; signal_strength: number; reasons: string[];
-  }>>([]);
-  const [budget, setBudget] = useState<Record<string, unknown> | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchData = useCallback(async () => {
-    try {
-      const [s, p, sig, opps, b] = await Promise.all([
-        api.getRiskStatus(),
-        api.getRiskPortfolio(),
-        api.getRiskSignals(),
-        api.getRiskOpportunities(),
-        api.getBudgetStatus(),
-      ]);
-      setStatus(s as unknown as RiskStatus);
-      setPortfolio(p as unknown as PortfolioState);
-      setSignals((sig as unknown as { signals: SignalEntry[] }).signals ?? []);
-      setOpportunities((opps as unknown as Record<string, unknown>)?.opportunities as unknown as Array<{
-        asset: string; asset_type: string; price: number; change_24h_pct: number;
-        volume_24h: number; signal_strength: number; reasons: string[];
-      }> ?? []);
-      setBudget(b as unknown as Record<string, unknown>);
-      setError(null);
-    } catch (err) {
-      setError('The optional portfolio risk service is unavailable. Paper account limits are available in Risk.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchData();
-    const iv = setInterval(fetchData, 3000);
-    return () => clearInterval(iv);
-  }, [fetchData]);
-
+  const { data, isLoading: loading, isError } = useQuery({
+    queryKey: ['portfolio-risk-dashboard'], queryFn: fetchPortfolioRisk, retry: false, refetchInterval: 3000,
+  });
+  const { status, portfolio, signals = [], opportunities = [], budget } = data ?? {};
   const modeBanner = status?.live_trading
-    ? { text: 'LIVE TRADING ACTIVE', color: '#c9522e', bg: 'rgba(201,82,46,0.12)' }
-    : { text: 'PAPER TRADING MODE', color: '#478be6', bg: 'rgba(71,139,230,0.08)' };
+    ? { text: 'LIVE TRADING ACTIVE', color: 'var(--error)', bg: 'rgba(201,82,46,0.12)' }
+    : { text: 'PAPER TRADING MODE', color: 'var(--tertiary)', bg: 'rgba(71,139,230,0.08)' };
 
   return (
-    <div style={{ padding: '1.5rem', maxWidth: 1200, margin: '0 auto' }}>
-      <PageHeader title="Risk Dashboard" subtitle="Pillar C — Decision & Risk Layer" />
+    <div style={{ maxWidth: 1200, margin: '0 auto' }}>
+      <PageHeader title="Risk Dashboard" subtitle="Portfolio exposure, risk controls and the latest screened signals." />
 
       {/* Mode Banner */}
-      {status && (
+      {!isError && status && (
         <div style={{
           padding: '0.5rem 1rem', borderRadius: 8, marginBottom: '1.5rem',
           background: modeBanner.bg, color: modeBanner.color,
@@ -98,25 +85,25 @@ export default function RiskDashboardPage() {
         </div>
       )}
 
-      {budget && (
+      {!isError && budget && (
         <div style={{
-          display: 'flex', gap: '1rem', marginBottom: '1rem',
+          display: 'flex', flexWrap: 'wrap', gap: '0.5rem 1rem', marginBottom: '1rem',
           fontSize: '0.75rem', color: 'var(--outline)',
           background: 'var(--surface-container-low)', borderRadius: 8, padding: '0.5rem 1rem',
         }}>
           <span>💰 LLM Budget: <strong style={{color: 'var(--on-surface)'}}>${(budget.total_spent_usd as number)?.toFixed(4)}</strong> / <strong>${(budget.daily_budget_usd as number)?.toFixed(2)}</strong></span>
           <span style={{color: 'var(--outline)'}}>|</span>
-          <span>Remaining: <strong style={{color: (budget.remaining_usd as number) > 0 ? '#00e479' : '#c9522e'}}>${(budget.remaining_usd as number)?.toFixed(4)}</strong></span>
+          <span>Remaining: <strong style={{color: (budget.remaining_usd as number) > 0 ? 'var(--tertiary)' : 'var(--error)'}}>${(budget.remaining_usd as number)?.toFixed(4)}</strong></span>
         </div>
       )}
 
-      {error && (
-        <div style={{
+      {isError && (
+        <div role="status" style={{
           padding: '1rem', borderRadius: 8, marginBottom: '1.5rem',
-          background: 'rgba(201,82,46,0.1)', color: '#c9522e',
+          background: 'rgba(201,82,46,0.1)', color: 'var(--error)',
           fontSize: '0.8125rem',
         }}>
-          {error}
+          The optional portfolio risk service is unavailable. <a className="desk-inline-link" href="/risk">View paper account limits</a>
         </div>
       )}
 
@@ -126,10 +113,10 @@ export default function RiskDashboardPage() {
         </div>
       )}
 
-      {status && portfolio && (
+      {!isError && status && portfolio && (
         <>
           {/* Top Row: Kill Switch + Portfolio */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '1rem', marginBottom: '1rem' }}>
             {/* Kill Switch */}
             <div style={{
               background: 'var(--surface-container-low)', borderRadius: 12, padding: '1.25rem',
@@ -139,14 +126,14 @@ export default function RiskDashboardPage() {
                 <MaterialIcon
                   name={status.kill_switch_active ? 'dangerous' : 'check_circle'}
                   size={24}
-                  style={{ color: status.kill_switch_active ? '#c9522e' : '#00e479' }}
+                  style={{ color: status.kill_switch_active ? 'var(--error)' : 'var(--tertiary)' }}
                 />
                 <h3 style={{ fontSize: '1rem', fontWeight: 600, margin: 0 }}>
                   Kill Switch: {status.kill_switch_active ? 'ACTIVE — HALTED' : 'Inactive'}
                 </h3>
               </div>
               <div style={{ fontSize: '0.75rem', color: 'var(--outline)' }}>
-                <div>Flag directory: {status.config?.['kill_switch_dir'] ?? './flags'}</div>
+                <div>Flag directory: {status.kill_switch_dir ?? 'Unavailable'}</div>
                 <div>Health check: {status.kill_switch_healthy ? 'OK' : 'FAILED'}</div>
               </div>
             </div>
@@ -154,7 +141,7 @@ export default function RiskDashboardPage() {
             {/* Portfolio Snapshot */}
             <div style={{ background: 'var(--surface-container-low)', borderRadius: 12, padding: '1.25rem' }}>
               <h3 style={{ fontSize: '1rem', fontWeight: 600, margin: '0 0 0.75rem 0' }}>Portfolio</h3>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', fontSize: '0.8125rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 175px), 1fr))', gap: '0.5rem 1rem', fontSize: '0.8125rem' }}>
                 {[
                   ['Equity', `$${portfolio.equity.toLocaleString()}`],
                   ['Cash', `$${portfolio.cash.toLocaleString()}`],
@@ -172,7 +159,7 @@ export default function RiskDashboardPage() {
           </div>
 
           {/* Bottom Row: Config + Signal Feed */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '1rem' }}>
             {/* Risk Config */}
             <div style={{ background: 'var(--surface-container-low)', borderRadius: 12, padding: '1.25rem' }}>
               <h3 style={{ fontSize: '1rem', fontWeight: 600, margin: '0 0 0.75rem 0' }}>Risk Parameters</h3>
@@ -200,7 +187,7 @@ export default function RiskDashboardPage() {
               <h3 style={{ fontSize: '1rem', fontWeight: 600, margin: '0 0 0.75rem 0' }}>Signal Feed</h3>
               {signals.length === 0 ? (
                 <div style={{ color: 'var(--outline)', fontSize: '0.8125rem', textAlign: 'center', padding: '2rem' }}>
-                  No signals yet. Signals appear when Pillar A (Market Intelligence) is active.
+                  No screened signals yet.
                 </div>
               ) : (
                 <div style={{ maxHeight: 300, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
@@ -212,14 +199,14 @@ export default function RiskDashboardPage() {
                     }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
                         <span style={{ fontWeight: 600 }}>{s.asset} • {s.direction}</span>
-                        <span style={{ color: s.passed ? '#00e479' : '#c9522e' }}>
+                        <span style={{ color: s.passed ? 'var(--tertiary)' : 'var(--error)' }}>
                           {s.passed ? 'PASSED' : 'BLOCKED'}
                         </span>
                       </div>
                       <div style={{ color: 'var(--outline)', fontSize: '0.6875rem' }}>
                         p={s.probability.toFixed(2)} conf={s.confidence.toFixed(2)}
                         {!s.passed && s.failures.length > 0 && (
-                          <span style={{ color: '#c9522e' }}> — {s.failures.join(', ')}</span>
+                          <span style={{ color: 'var(--error)' }}> — {s.failures.join(', ')}</span>
                         )}
                       </div>
                     </div>
@@ -251,7 +238,7 @@ export default function RiskDashboardPage() {
                       <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--outline)', fontSize: '0.6875rem' }}>
                         <span>{o.asset_type} • Vol: {(o.volume_24h / 1e6).toFixed(0)}M</span>
                         <span style={{
-                          color: o.signal_strength >= 0.7 ? '#00e479' : o.signal_strength >= 0.5 ? '#e6a817' : 'var(--outline)',
+                          color: o.signal_strength >= 0.7 ? 'var(--tertiary)' : o.signal_strength >= 0.5 ? '#e6a817' : 'var(--outline)',
                           fontWeight: 600,
                         }}>
                           Score: {(o.signal_strength * 100).toFixed(0)}%

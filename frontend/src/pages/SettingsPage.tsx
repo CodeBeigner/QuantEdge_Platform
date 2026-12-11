@@ -24,7 +24,8 @@ const TABS: { key: TabKey; label: string }[] = [
 const cardStyle: React.CSSProperties = {
   background: 'var(--surface-container-low)',
   border: '1px solid var(--outline-variant)',
-  padding: '20px',
+  borderRadius: 10,
+  padding: 'clamp(14px, 3vw, 24px)',
 };
 
 const inputStyle: React.CSSProperties = {
@@ -35,15 +36,16 @@ const inputStyle: React.CSSProperties = {
   background: 'var(--surface)',
   border: '1px solid var(--outline-variant)',
   color: 'var(--on-surface)',
-  outline: 'none',
+  borderRadius: 6,
 };
 
 const btnPrimary: React.CSSProperties = {
-  padding: '10px 20px',
+  borderRadius: 7,
+  padding: '10px 16px',
   fontSize: '0.8125rem',
   fontWeight: 600,
   background: 'var(--primary)',
-  color: '#fff',
+  color: 'var(--on-primary)',
   border: 'none',
   cursor: 'pointer',
   display: 'inline-flex',
@@ -52,7 +54,8 @@ const btnPrimary: React.CSSProperties = {
 };
 
 const btnGhost: React.CSSProperties = {
-  padding: '10px 20px',
+  borderRadius: 7,
+  padding: '10px 16px',
   fontSize: '0.8125rem',
   fontWeight: 600,
   background: 'transparent',
@@ -65,7 +68,8 @@ const btnGhost: React.CSSProperties = {
 };
 
 const btnDanger: React.CSSProperties = {
-  padding: '10px 20px',
+  borderRadius: 7,
+  padding: '10px 16px',
   fontSize: '0.8125rem',
   fontWeight: 600,
   background: 'transparent',
@@ -238,7 +242,7 @@ function DeltaTab() {
                   cursor: 'pointer',
                   border: '1px solid var(--outline-variant)',
                   background: active ? 'var(--primary)' : 'var(--surface)',
-                  color: active ? '#fff' : 'var(--on-surface-variant)',
+                  color: active ? 'var(--on-primary)' : 'var(--on-surface-variant)',
                   ...(env === 'production' ? { borderLeft: 'none' } : {}),
                 }}
               >
@@ -408,7 +412,7 @@ function ExecutionTab() {
                   cursor: modeMut.isPending ? 'wait' : 'pointer',
                   border: '1px solid var(--outline-variant)',
                   background: active ? 'var(--primary)' : 'var(--surface)',
-                  color: active ? '#fff' : 'var(--on-surface-variant)',
+                  color: active ? 'var(--on-primary)' : 'var(--on-surface-variant)',
                   ...(m === 'HUMAN_IN_LOOP' ? { borderLeft: 'none' } : {}),
                 }}
               >
@@ -582,58 +586,19 @@ export default function SettingsPage() {
 
   return (
     <div style={{ maxWidth: 960, margin: '0 auto' }}>
-      <PageHeader title="Settings" subtitle="PLATFORM CONFIGURATION" />
+      <PageHeader title="Settings" subtitle="Manage your account connection, preferences and system status." />
 
-      {/* Tab row */}
-      <div
-        style={{
-          display: 'flex',
-          gap: 0,
-          marginBottom: 24,
-          borderBottom: '1px solid var(--outline-variant)',
-          overflowX: 'auto',
-        }}
-      >
-        {TABS.map(({ key, label }) => {
-          const active = key === activeTab;
-          return (
-            <button
-              key={key}
-              onClick={() => setActiveTab(key)}
-              style={{
-                padding: '12px 24px',
-                fontSize: '0.8125rem',
-                fontWeight: 600,
-                letterSpacing: '0.03em',
-                cursor: 'pointer',
-                background: 'transparent',
-                color: active ? 'var(--primary)' : 'var(--on-surface-variant)',
-                border: 'none',
-                borderBottom: active ? '2px solid var(--primary)' : '2px solid transparent',
-                whiteSpace: 'nowrap',
-                transition: 'color 0.15s, border-color 0.15s',
-                flex: '0 0 auto',
-              }}
-            >
-              {label}
-            </button>
-          );
-        })}
+      <div className="settings-tabs" role="group" aria-label="Settings sections">
+        {TABS.map(({ key, label }) => (
+          <button key={key} aria-pressed={key === activeTab} onClick={() => setActiveTab(key)}>
+            {label}
+          </button>
+        ))}
       </div>
 
       {/* Tab content */}
       <div style={cardStyle}>{tabContent[activeTab]}</div>
 
-      {/* Responsive: tabs full-width on mobile */}
-      <style>{`
-        @media (max-width: 640px) {
-          /* Make tab buttons fill width on mobile */
-          div[style*="overflowX"] > button {
-            flex: 1 1 0 !important;
-            text-align: center;
-          }
-        }
-      `}</style>
     </div>
   );
 }

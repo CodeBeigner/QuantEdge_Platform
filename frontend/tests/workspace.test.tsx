@@ -4,6 +4,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from '../src/App';
+import qualification from '../public/research/qualification.json';
 import { api } from '../src/services/api';
 import { useAuthStore } from '../src/stores/authStore';
 
@@ -88,6 +89,34 @@ it.each([
   expect(location.pathname).toBe(path);
 });
 
+it('compares annual returns on the public report and shows the result of each gate', async () => {
+  replies.set('/research/qualification.json', qualification);
+  useAuthStore.setState({ isAuthenticated: false });
+  await open('/');
+  await until(() => expect(content()).toContain('Annual net returns'));
+  expect(host.querySelector('.rail-nav [aria-current="page"]')?.textContent).toContain('Qualification');
+  expect(host.querySelectorAll('.chart-year')).toHaveLength(qualification.folds.length);
+  const select = host.querySelector<HTMLSelectElement>('[aria-label="Return series"]')!;
+  await act(async () => {
+    select.value = 'holding_return';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(host.querySelectorAll('.data-bar.net_return')).toHaveLength(0);
+  expect(host.querySelectorAll('.data-bar.holding_return')).toHaveLength(qualification.folds.length);
+  expect(host.querySelector('.study-verdict')?.textContent).toBe('Failed qualification');
+  expect(host.querySelectorAll('.study-gates .loss')).toHaveLength(4);
+});
+
+it('distinguishes an empty paper observation window from measured performance', async () => {
+  await open('/paper-trading');
+  await until(() => expect(content()).toContain('Paper monitoring criteria'));
+  expect(host.querySelectorAll('.coverage-track i')).toHaveLength(28);
+  expect(host.querySelectorAll('.coverage-track .elapsed')).toHaveLength(0);
+  expect(content()).toContain('Awaiting data');
+  expect(content()).toContain('No paper positions have been recorded yet');
+  expect(host.querySelector('[aria-label="Close notifications"]')).toBeNull();
+});
+
 it('reports alert-only automation on the public dashboard', async () => {
   replies.set('/api/v1/paper/automation', { schedulerEnabled: true, entriesAllowed: true, executionMode: 'HUMAN_IN_LOOP' });
   await open('/dashboard');
@@ -107,6 +136,13 @@ it('keeps a protected destination when sign-in is required', async () => {
   await open('/paper-trading');
   await until(() => expect(location.pathname).toBe('/auth'));
   expect(history.state.usr.returnTo).toBe('/paper-trading');
+});
+
+it('offers a retry when health responds without paper account balances', async () => {
+  replies.set('/api/v1/system/health', { status: 'UP', components: {} });
+  await open('/risk');
+  await until(() => expect(content()).toContain('Risk limits or account balances could not be loaded'));
+  expect(content()).not.toContain('Within account loss limits');
 });
 
 it('converts editable percentages once and displays ledger exposure and daily loss', async () => {
@@ -168,7 +204,8 @@ it('ignores a late retry for the previous market symbol', async () => {
   type Bars = Awaited<ReturnType<typeof api.getCandles>>;
   let finishRetry!: (bars: Bars) => void;
   const pending = new Promise<Bars>(resolve => { finishRetry = resolve; });
-  const bars = (price: number): Bars => [{ time: 1000, open: price, high: price, low: price, close: price, volume: 1 }];
+  const candle = (price: number) => ({ time: 1000, open: price, high: price, low: price, close: price });
+  const bars = (price: number): Bars => [{ ...candle(price), volume: 1 }];
   const candles = vi.spyOn(api, 'getCandles').mockResolvedValueOnce([]).mockReturnValueOnce(pending).mockResolvedValue(bars(200));
   try {
     await open('/trade');
@@ -176,9 +213,9 @@ it('ignores a late retry for the previous market symbol', async () => {
     await until(() => expect(button('Retry')).toBeTruthy());
     await click(button('Retry'));
     await click(button('ETHUSD'));
-    await until(() => expect(setChartData).toHaveBeenCalledWith(bars(200).map(({volume, ...bar}) => bar)));
+    await until(() => expect(setChartData).toHaveBeenCalledWith([candle(200)]));
     await act(async () => finishRetry(bars(100)));
-    expect(setChartData).not.toHaveBeenCalledWith(bars(100).map(({volume, ...bar}) => bar));
+    expect(setChartData).not.toHaveBeenCalledWith([candle(100)]);
   } finally {
     candles.mockRestore();
     setChartData.mockClear();
