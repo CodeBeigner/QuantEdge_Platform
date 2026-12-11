@@ -1,6 +1,6 @@
 # Single-operator paper workspace
 
-Open [QuantEdge on this Mac](http://127.0.0.1:4173). The public dashboard shows the after-cost strategy evidence. Signing in opens market depth, backtests, paper positions, the trade log, risk and account settings. An account belongs to the local database. An experimental paper fill records a simulated position. The paper ledger currently measures gross P&L, while the qualification report accounts for fees, slippage and historical funding.
+Open [QuantEdge on this Mac](http://127.0.0.1:4173). The public dashboard shows the after-cost strategy evidence. Signing in opens market depth, backtests, paper positions, the trade log, risk and account settings. An account belongs to the local database. An experimental paper fill records a simulated position. Quote-driven trades book P&L after simulated fees and slippage. Scheduled candle trades record gross P&L. The separate qualification report accounts for fees, slippage and historical funding.
 
 ## Running locally
 
@@ -24,6 +24,14 @@ Under **Risk**, enter limits as percentages. For example, entering 2.5% saves a 
 
 The minimum stack includes the React build, Spring Boot, PostgreSQL and Redis. Market data sync, paper risk checks and position monitoring run in Spring. ML training, the optional Python services and observability servers can be run separately for their respective experiments. The default preview identifies optional-service requests as offline. The Mac must be awake, connected and running the launcher for scheduled processing.
 
+## Starting a quote-driven paper session
+
+Open **Paper trading → Quote-driven session** as the workspace operator. With BTCUSDT quotes arriving, click **Start paper trading** once. The server evaluates usable public Binance USD-M futures book updates while armed, even after you close the tab. A click arms the strategy. Its entry signal, the workspace entry switch, automatic paper routing and risk limits determine whether it opens a position. The local launcher enables the feed in either startup mode. Scheduled candle strategies still require `--research-paper`.
+
+**Stop paper trading** disarms this quote strategy and closes its open position at the next sufficiently sized, fresh bid. Check for **Disarmed · Flat**. While the feed is unavailable, an open position can remain pending. To pause the separate candle strategies as well, use the workspace entry switch. A server restart always disarms the quote strategy and recovers any open quote position for exit.
+
+The panel distinguishes exchange-to-laptop delay, local signal evaluation, and receipt-to-committed-fill latency. The quote strategy is a single-instrument, long-only experiment. The research, measured results, fill assumptions and qualification gaps are in [Quote-driven paper execution](QUOTE-SESSION.md).
+
 ## Account linking
 
 The Delta India account viewer reads crypto derivatives wallet balances and margined positions. It stores a verified link for the signed-in user, encrypted under a dedicated AES-256-GCM key. Its credentials are isolated from execution adapters. Sign-in through Delta for independent third-party applications has not been verified. The published account guide describes Read Data permission. The REST troubleshooting guide describes a different requirement for these reads. An account permission refusal is surfaced to the user. Testing used a synthetic signed exchange transport and a real PostgreSQL database. [Delta account tools](https://mcp.delta.exchange/docs/tools/account) · [Delta REST authentication](https://docs.delta.exchange/#authentication)
@@ -41,4 +49,4 @@ A hosted paper deployment would need private database ports and authenticated op
 
 ## What remains before real execution
 
-The evaluated BTC strategy failed all four qualification gates. The scheduled Java strategies are separate experimental candidates. Each needs its own same-venue out-of-sample proof and a sustained paper run with reconciled fills. The local simulator uses completed candles. Queue position, partial fills, venue disconnects, funding in the running ledger and venue-side cancellation require separate verification. The stored pause stops new simulated entries and permits exits. It does not cancel orders resting at an exchange. The implementation and latency measurements do not establish HFT capability. [Qualification results](../research/RESULTS.md) · [FIA automated trading controls](https://www.fia.org/sites/default/files/2024-07/FIA_WP_AUTOMATED%20TRADING%20RISK%20CONTROLS_FINAL_0.pdf)
+The evaluated BTC strategy failed all four qualification gates. The scheduled Java strategies are separate experimental candidates. Each needs its own same-venue out-of-sample proof and a sustained paper run with reconciled fills. The scheduled simulator uses completed candles. The quote-driven simulator uses observed best bid and ask updates. Queue position, partial fills, venue disconnects, funding in the running ledger and venue-side cancellation require separate verification. The stored pause stops new simulated entries and permits exits. It does not cancel orders resting at an exchange. The implementation and latency measurements do not establish HFT capability. [Qualification results](../research/RESULTS.md) · [FIA automated trading controls](https://www.fia.org/sites/default/files/2024-07/FIA_WP_AUTOMATED%20TRADING%20RISK%20CONTROLS_FINAL_0.pdf)
