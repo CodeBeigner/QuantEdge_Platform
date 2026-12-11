@@ -1,11 +1,13 @@
 export interface PaperMetrics {
   tradeCount: number;
-  winRate: number;
-  sharpe: number;
-  maxDrawdownPct: number;
+  winRate: number | null;
+  sharpe: number | null;
+  maxDrawdownPct: number | null;
   totalPnl: number;
   winningTrades: number;
   windowDays: number;
+  observedDays: number;
+  missingPnlCount: number;
 }
 
 export interface PaperGate {

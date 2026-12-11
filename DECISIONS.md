@@ -47,3 +47,7 @@ Keep qualification accessible before sign-in and return operators to their selec
 ## Run one loopback paper stack on the existing Mac
 
 The launcher starts PostgreSQL, Redis, Spring and the dashboard with a persistent local database and dedicated generated application secrets. The local HTTP check returned healthy, listed PAPER as its sole broker and returned 503 for an offline optional service. Stop and restart preserved the candle archive, and the operator could pause and resume new entries. A post-startup sample of 13 workspace processes totaled 647 MiB RSS on Apple M4 Pro, 14 cores, 48 GiB RAM, nominal thermal state, one-minute load 2.59. No cloud subscription is needed for this configuration. [Operating and hosting notes](docs/LOCAL.md)
+
+## Measure observed paper returns
+
+The rolling paper monitor now annualizes daily realized equity returns over complete UTC days and uses the actual elapsed ledger history. The isolated drawdown fixture loses $60 on $600 of opening equity and reports 10%, even with reversed input order. With zero trades, drawdown and Sharpe are unavailable and no monitoring criteria pass. These are gross paper metrics. After-cost qualification is reported separately.
