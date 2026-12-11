@@ -111,3 +111,23 @@
 .settings-tabs button { padding:8px 12px; cursor:pointer; font-size:.8rem; border-radius:6px; color:var(--outline) }
 .settings-tabs [aria-pressed=true] { background:var(--surface-container-highest); color:var(--on-surface) }
 .market-workspace .page-header { margin-bottom:2px }
+
+.quote-desk {overflow:hidden}
+.quote-head,.quote-state,.quote-instrument,.quote-control {display:flex;align-items:center}
+.quote-head {padding:22px 24px;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.quote-head h2 {font:550 clamp(1.45rem,2.4vw,2rem)/1.25 var(--font-display);letter-spacing:-.04em;margin:6px 0}
+.quote-head p,.quote-details p,.quote-note {font-size:.8rem;line-height:1.6;color:var(--on-surface-variant)}
+.quote-instrument,.quote-state {gap:8px;font:.7rem var(--font-mono);color:var(--outline)}
+.quote-control {gap:8px;background:var(--primary);color:var(--on-primary);padding:11px 16px;border-radius:7px;font-size:.84rem;font-weight:650;cursor:pointer}
+.quote-control.stop {background:#472d2d;color:var(--error);border:1px solid #78564e}
+.quote-strip {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid var(--outline-variant);background:var(--surface-container-lowest)}
+.quote-strip div {display:grid;gap:5px;min-width:0;padding:15px clamp(12px,2vw,24px)}
+.quote-strip div+div {border-left:1px solid var(--outline-variant)}
+.quote-strip span {font-size:.72rem;color:var(--outline)}
+.quote-strip b {font:500 clamp(1.15rem,2vw,1.65rem) var(--font-display);font-variant-numeric:tabular-nums}
+.quote-state {flex-wrap:wrap;padding:14px 24px 6px}.quote-state strong {color:var(--on-surface)}
+.quote-state span:not(.quote-light)::before {content:'·';margin-right:8px}
+.quote-light {width:7px;height:7px;border-radius:50%;background:var(--outline)}.quote-light.on {background:var(--tertiary)}
+.quote-note {margin:0 24px 12px}.quote-details {border-top:1px solid var(--outline-variant);padding:10px 24px;color:var(--on-surface-variant);font-size:.78rem}
+.quote-details summary {cursor:pointer;color:var(--on-surface)}.quote-details p {margin:9px 0}.quote-details dl {display:flex;flex-wrap:wrap;gap:16px}.quote-details dd {font-family:var(--font-mono)}
+@media(max-width:700px){.quote-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.quote-strip div:nth-child(3){border-left:0}.quote-strip div:nth-child(n+3){border-top:1px solid var(--outline-variant)}.quote-head{padding:16px}.quote-state,.quote-details{padding-inline:16px}.quote-note{margin-inline:16px}}

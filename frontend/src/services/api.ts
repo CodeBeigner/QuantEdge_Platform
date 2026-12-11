@@ -4,7 +4,7 @@ import type {
   FirmProfile, MetaPrediction, MetaTrainResult, FlowPrediction, FlowTrainResult, PipelineResult, ChatMessage,
   RiskConfig, SystemHealth, SystemVersion, DeltaConnectionStatus, TradeLog, MultiTFBacktestResult,
 } from '@/types';
-import type { PaperMetricsResponse, PaperTrade } from '@/types/paperTrading';
+import type { PaperMetricsResponse, PaperTrade, QuoteSessionStatus } from '@/types/paperTrading';
 
 export interface DeltaAccountStatus {
   environment: 'disabled' | 'testnet' | 'production';
@@ -371,6 +371,10 @@ export const api = {
       `${API_BASE}/backtests/multi-tf/candles?symbol=${symbol}&interval=${interval}&days=${days}`,
       { headers: headers() }
     ),
+
+  quoteSession: () => get<QuoteSessionStatus>('/paper/quote-session'),
+  controlQuoteSession: (action: 'start' | 'stop') =>
+    post<QuoteSessionStatus>('/paper/quote-session/' + action),
 
   // Paper trading
   getPaperMetrics: (windowDays = 28) =>
