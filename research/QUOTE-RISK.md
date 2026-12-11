@@ -29,6 +29,12 @@ The first six windows processed 34,339,383 book messages through the final exit.
 
 A bootstrap resampled whole sessions with replacement into 2,000 paths of six sessions, seed 42. Its 95% empirical interval for the initial net win rate was 25–45%. The 99th-percentile closed-equity drawdown was 2.08% and the worst path 2.77%. This short sample omits intratrade drawdown and losses beyond the observed sessions. HMM-gated multi-regime walk-forward qualification and long-horizon Calmar remain unverified. All four initial variations lost money, so parameter stability of a profitable edge also failed. The sample does not support competition with institutional execution or a forecast of daily profits.
 
+## Forward smoke test
+
+On an Apple M4 Pro with 14 cores and 48 GiB RAM, one isolated browser armed the final build for 85 seconds against public Binance quotes. Between the start and stop snapshots, 31,080 messages arrived. The engine evaluated 16,484 and rejected 14,596 because their exchange event timestamps were more than 500 ms old at processing. There were zero invalid, future-dated or out-of-order rejects. No entry qualified. Stop returned the paper account to Disarmed and Flat. This interval illustrates why the local decoder benchmark cannot predict the freshness of a market feed. Device clock offset and network or application buffering can affect the age measurement.
+
+The Chromium check reported zero uncaught page errors and no horizontal overflow at 390 pixels. All 168 backend and 26 frontend tests passed, alongside lint and the production build. The ledger integration test exercised entry and exit with real PostgreSQL transactions.
+
 ## Reproduction
 
 Download each daily `BTCUSDT-bookTicker-YYYY-MM-DD.zip` and its `.CHECKSUM` sibling from the Binance archive above to a gitignored directory per study. Run from the repository root. The preparer writes new, sorted windows to a separate directory inside the repository.
