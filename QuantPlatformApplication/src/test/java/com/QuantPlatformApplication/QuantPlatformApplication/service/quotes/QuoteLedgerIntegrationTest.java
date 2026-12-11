@@ -16,6 +16,11 @@ class QuoteLedgerIntegrationTest {
     @Autowired TradeLogRepository trades;
     @Autowired JdbcTemplate db;
     @Autowired ObjectMapper mapper;
+    @Autowired VenueFilters filters;
+
+    @org.junit.jupiter.api.BeforeEach void loadVenueRules() throws Exception {
+        filters.update(VenueFiltersTest.info("0.01"));
+    }
 
     private BookQuote quote(long seq, double bid, double size) {
         return new BookQuote(seq, System.currentTimeMillis(), bid, size, bid+.01, 4);
@@ -27,7 +32,7 @@ class QuoteLedgerIntegrationTest {
         trades.flush();
         assertThat(ledger.enter(quote(2, 100, 40)).filled()).isFalse();
         var position = fill.position();
-        assertThat(position.getPositionSize().doubleValue() * position.getEntryPrice().doubleValue()).isLessThanOrEqualTo(25.00001);
+        assertThat(position.getPositionSize().doubleValue() * position.getEntryPrice().doubleValue()).isBetween(50.0, 125.0);
         assertThat(ledger.exit(quote(3, 101, .001), "STOP").filled()).isFalse();
         // A new process starts disarmed and drains even if new entries are globally paused.
         db.update("UPDATE paper_entry_control SET allow_entries=false WHERE id=1");

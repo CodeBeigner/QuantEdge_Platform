@@ -36,7 +36,7 @@ export function QuoteSessionPanel() {
     <header className="quote-head">
       <div><div className="quote-instrument"><Activity size={15}/> BTCUSDT · Binance USD-M</div>
         <h2 id="quote-heading">Quote-driven session</h2>
-        <p>Experimental book-pressure strategy · Up to $25 per simulated entry</p></div>
+        <p>Experimental book-pressure strategy · Up to 25% of paper equity per entry, capped at $150</p></div>
       <button className={'quote-control' + (data?.armed ? ' stop' : '')}
         disabled={control.isPending || !data || (!data.armed && (!fresh || draining))}
         onClick={() => control.mutate(data?.armed ? 'stop' : 'start')}>
@@ -61,7 +61,7 @@ export function QuoteSessionPanel() {
     {data && <p className="quote-note">{data.message} · {data.evaluated.toLocaleString()} evaluated · {data.rejected.toLocaleString()} rejected</p>}
     <details className="quote-details"><summary>Execution and latency details</summary>
       <p>Start watches fresh quotes for a sustained bid imbalance. A subsequent quote can trigger a buy at the ask. Stop blocks entries and closes an open position at the next sufficiently sized bid. Workspace risk limits and entry pauses apply.</p>
-      <p>Each side models 5 basis points in fees and 1 in slippage. Funding and exchange queue priority are excluded. This strategy has not passed qualification.</p>
+      <p>Entries respect venue lot sizes and minimum notional. Each side models 5 basis points in fees and at least 1 in slippage, rounded outward to a price tick. Funding and exchange queue priority are excluded. This strategy has not passed qualification.</p>
       <p>Counters cover this server run. Decision percentiles use the latest 2,048 active evaluations, from local receipt through signal evaluation. Last receipt to committed fill includes the risk checks and database write.</p>
       <dl><div><dt>Local decision p50</dt><dd>{time(data?.p50Us, 'µs')}</dd></div>
         <div><dt>Last receipt to committed fill</dt><dd>{time(data?.lastCommitUs == null ? null : data.lastCommitUs / 1000, 'ms')}</dd></div></dl>

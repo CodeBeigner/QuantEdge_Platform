@@ -16,6 +16,8 @@ import java.util.concurrent.*;
 @ConditionalOnProperty(name = "quantedge.paper.quotes-enabled", havingValue = "true")
 public class BinanceQuoteFeed {
     private static final URI ENDPOINT = URI.create("wss://fstream.binance.com/public/ws/btcusdt@bookTicker");
+    private static final URI INFO = URI.create("https://fapi.binance.com/fapi/v1/exchangeInfo");
+    private final VenueFilters filters;
     private final QuoteSession session;
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(
@@ -26,10 +28,29 @@ public class BinanceQuoteFeed {
     private int failures;
     private boolean closed;
 
-    BinanceQuoteFeed(QuoteSession session) { this.session = session; }
+    BinanceQuoteFeed(QuoteSession session, VenueFilters filters) {
+        this.session = session;
+        this.filters = filters;
+    }
 
     @EventListener(ApplicationReadyEvent.class)
-    void start() { timer.scheduleWithFixedDelay(this::check, 0, 1, TimeUnit.SECONDS); }
+    void start() {
+        timer.scheduleWithFixedDelay(this::check, 0, 1, TimeUnit.SECONDS);
+        timer.scheduleWithFixedDelay(this::refreshFilters, 0, 60, TimeUnit.SECONDS);
+    }
+
+    private void refreshFilters() {
+        if (!filters.refreshDue()) return;
+        try {
+            var request = java.net.http.HttpRequest.newBuilder(INFO).timeout(Duration.ofSeconds(5)).GET().build();
+            var response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 200) filters.update(response.body());
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        } catch (java.io.IOException | RuntimeException unavailable) {
+            // Retry next minute. Expired rules block new entries.
+        }
+    }
 
     private synchronized void check() {
         if (closed) return;
