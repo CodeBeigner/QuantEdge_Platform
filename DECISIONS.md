@@ -83,3 +83,23 @@ A $25 proposed size failed the observed $50 minimum notional. Apply the current 
 ## Separate the operator Stop quota from dashboard polling
 
 The initial end-to-end run exhausted the shared 100-request window. Reserve a principal-specific quota for Stop. The regression test exercised an exhausted ordinary quota and the final browser test confirmed Stop left a flat, disarmed ledger. Apple M4 Pro, 14 cores, 48 GiB RAM. The final run passed 162 backend tests and 26 frontend tests.
+
+## Stream incoming quote fields directly
+
+Use a typed Jackson parser and pass single WebSocket frames directly into it. The benchmark compared both decoders on 8,000 identical archived live frames and checked every decoded field. Three fresh JVMs per variant, in alternating order, performed 192,000 warm-up and 96,000 measured decodes per process. On Apple M4 Pro, 14 cores and 48 GiB RAM, median run p99 fell from 916 to 584 ns (36%). Allocation fell from 2,104 to 1,168 bytes per quote (44%). Median run mean time fell from 519 to 463 ns. This measures decoding and a simple signal check. WebSocket transport, the database and actual order latency are outside the benchmark. Sampled one-minute load was 2.02–2.26 and macOS recorded no thermal or performance warnings.
+
+## Project account equity in PostgreSQL before sizing
+
+Use the same chronological closed-equity curve, peak and UTC daily loss in SQL. Load only open positions for the symbol, exposure and reserved-risk checks. A rollback-only 10,000-trade fixture matched the prior Java restoration for all three values. After two warm-ups, the median of five iterations was 42.317 ms for entity hydration and Java restoration, and 4.531 ms for the SQL projection. This isolates the equity calculation inside pre-trade checks. Apple M4 Pro, 14 cores, 48 GiB RAM, one-minute load 2.02–2.26 with no thermal or performance warnings.
+
+## Size quote entries on modeled net stop loss
+
+Limit modeled per-entry stop loss to the smaller of the workspace limit and 0.25% of realized equity. Reserve open stop risk against the remaining daily and drawdown budgets. Require a 3R net target, with evidence-based tiers of 3.5R and 4R. Never increase the risk budget on the basis of win rate. PostgreSQL tests reconcile net R, equity and recoverable paper exits. Regressions cover exhausted risk budgets, insufficient size, insufficient evidence and a rebound after a triggered stop. Apple M4 Pro, 14 cores and 48 GiB RAM. Separate scheduled autonomous paper entries reject proposed gross targets below 3R.
+
+## Retain the 15-minute time exit in experimental paper trading
+
+On Apple M4 Pro, 14 cores and 48 GiB RAM, six initial historical windows produced 20/53 wins and −$4.08 after costs. Three later sessions produced 23/62 wins and −$6.93. Extending the holding limit to two hours produced 5/26 wins and −$7.19 on the same later sessions. Keep the public dashboard verdict below qualification and separate observed outcomes from order-book imbalance. The feeds, matched holding benchmark, parameter sensitivity and session bootstrap are in the [quote study](research/QUOTE-RISK.md).
+
+## Keep each launched paper build stable during later builds
+
+Copy the JAR and built web assets to a per-run directory inside the repository. Repackaging a JAR in use previously produced a class-loading error on shutdown. All 35 production web assets matched the tested build. The launcher retains the existing paper database and entry controls. Apple M4 Pro, 14 cores and 48 GiB RAM.
