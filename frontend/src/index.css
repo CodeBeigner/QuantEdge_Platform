@@ -23,47 +23,47 @@
 /* ── QuantEdge Design Tokens ── */
 :root {
   /* Primary */
-  --primary: #adc6ff;
-  --primary-container: #4d8eff;
-  --on-primary: #002e6a;
+  --primary: #dbef83;
+  --primary-container: #a2b74e;
+  --on-primary: #222b0b;
   --on-primary-container: #00285d;
   --on-primary-fixed: #001a42;
   --primary-fixed: #d8e2ff;
 
   /* Secondary */
-  --secondary: #5de6ff;
+  --secondary: #b0accf;
   --secondary-container: #00cbe6;
   --on-secondary: #00363e;
 
   /* Tertiary */
-  --tertiary: #00e479;
+  --tertiary: #8bd7b2;
   --tertiary-container: #00a657;
   --on-tertiary: #003919;
 
   /* Error */
-  --error: #ffb4ab;
+  --error: #f3a8a0;
   --error-container: #93000a;
   --on-error: #690005;
 
   /* Surfaces */
-  --surface: #0e1320;
-  --surface-dim: #0e1320;
-  --surface-bright: #343948;
-  --surface-container: #1a1f2d;
-  --surface-container-high: #252a38;
-  --surface-container-highest: #303443;
-  --surface-container-low: #161b29;
-  --surface-container-lowest: #090e1b;
-  --surface-tint: #adc6ff;
-  --surface-variant: #303443;
+  --surface: #101412;
+  --surface-dim: #101412;
+  --surface-bright: #333b35;
+  --surface-container: #202622;
+  --surface-container-high: #29312b;
+  --surface-container-highest: #303a32;
+  --surface-container-low: #191e1b;
+  --surface-container-lowest: #121714;
+  --surface-tint: #dbef83;
+  --surface-variant: #303a32;
 
   /* On Surface */
-  --on-surface: #dee2f5;
-  --on-surface-variant: #c2c6d6;
-  --on-background: #dee2f5;
-  --background: #0e1320;
-  --outline: #8c909f;
-  --outline-variant: #424754;
+  --on-surface: #f0f2e9;
+  --on-surface-variant: #c1c8bf;
+  --on-background: #f0f2e9;
+  --background: #101412;
+  --outline: #a1ada1;
+  --outline-variant: #343d36;
 
   /* Fonts */
   --font-display: 'Space Grotesk', sans-serif;
@@ -85,9 +85,9 @@
   --shadow-glow-error: 0 0 20px rgba(255, 180, 171, 0.15);
 
   /* Layout */
-  --sidebar-width: 240px;
+  --sidebar-width: 212px;
   --sidebar-collapsed: 64px;
-  --topbar-height: 48px;
+  --topbar-height: 55px;
   --ticker-height: 32px;
 }
 
@@ -672,35 +672,4 @@
 /* ── Dashboard 2x2 Grid ── */
 @media (max-width: 768px) {
   .grid-2x2-responsive { grid-template-columns: 1fr !important; }
-}
-
-.workspace-shell {
-  display: grid;
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
-  grid-template-rows: var(--ticker-height) var(--topbar-height) minmax(0, 1fr);
-  grid-template-areas: "sidebar ticker" "sidebar topbar" "sidebar main";
-  height: 100vh;
-  height: 100dvh;
-  overflow: hidden;
-}
-.workspace-shell.collapsed { grid-template-columns: var(--sidebar-collapsed) minmax(0, 1fr); }
-.workspace-mobile-nav { display: none; }
-@media (max-width: 760px) {
-  .workspace-shell, .workspace-shell.collapsed {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto var(--ticker-height) var(--topbar-height) minmax(0, 1fr);
-    grid-template-areas: "navigation" "ticker" "topbar" "main";
-  }
-  .workspace-shell > aside { display: none !important; }
-  .workspace-mobile-nav {
-    grid-area: navigation;
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.5rem 1rem;
-    background: var(--surface-container-lowest);
-  }
-  .workspace-mobile-nav select { flex: 1; min-width: 0; background: var(--surface); color: var(--on-surface); }
-  .workspace-mobile-nav select, .workspace-mobile-nav button { min-height: 36px; }
-  .workspace-shell > main { padding: 1rem !important; }
 }

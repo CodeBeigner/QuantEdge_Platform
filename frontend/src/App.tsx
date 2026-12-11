@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
 import { lazy, Suspense, useState } from 'react';
 import { useKeyboard } from '@/hooks/useKeyboard';
 import { Toaster } from 'sonner';
@@ -7,7 +7,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useWebSocket } from '@/hooks/useWebSocket';
 import { navItems } from '@/components/layout/navigation';
 
-import Sidebar from '@/components/layout/Sidebar';
+import Sidebar, { Brand } from '@/components/layout/Sidebar';
 import TopBar from '@/components/layout/TopBar';
 import LiveTicker from '@/components/layout/LiveTicker';
 import CommandPalette from '@/components/layout/CommandPalette';
@@ -27,7 +27,12 @@ const TradeLogPage = lazy(() => import('@/pages/TradeLogPage'));
 const RiskDashboardPage = lazy(() => import('@/pages/RiskDashboardPage'));
 
 function AppLayout() {
-  const { prices, connected } = useWebSocket();
+  const location = useLocation();
+  const signedIn = useAuthStore(s => s.isAuthenticated);
+  const isDashboard = location.pathname === '/dashboard' || location.pathname === '/';
+  const { prices, connected } = useWebSocket(signedIn && !isDashboard);
+  const page = navItems.find(item => item.path === (isDashboard ? '/dashboard' : location.pathname));
+
   const [notifOpen, setNotifOpen] = useState(false);
   const [cmdPaletteOpen, setCmdPaletteOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -37,34 +42,24 @@ function AppLayout() {
     setCmdPaletteOpen((p) => !p);
   });
   const navigate = useNavigate();
-  const location = useLocation();
 
   return (
-    <div className={sidebarCollapsed ? 'workspace-shell collapsed' : 'workspace-shell'}>
+    <div className={['workspace-shell', sidebarCollapsed && 'collapsed', isDashboard && 'research-home'].filter(Boolean).join(' ')}>
+      <a className="desk-skip" href="#workspace-content">Skip to content</a>
       <nav className="workspace-mobile-nav" aria-label="Workspace">
-        <label htmlFor="workspace-page">Workspace</label>
-        <select id="workspace-page" value={location.pathname} onChange={e => navigate(e.target.value)}>
-          {!navItems.some(item => item.path === location.pathname) && <option value={location.pathname}>Setup</option>}
+        <Brand compact />
+        <select aria-label="Workspace page" value={isDashboard ? '/dashboard' : location.pathname} onChange={e => navigate(e.target.value)}>
+          {!page && <option value={location.pathname}>Firm setup</option>}
           {navItems.map(item => <option key={item.path} value={item.path}>{item.label}</option>)}
         </select>
-        <button onClick={() => useAuthStore.getState().logout()}>Sign out</button>
+        {signedIn ? <button onClick={() => useAuthStore.getState().logout()}>Sign out</button> : <Link to="/auth">Sign in</Link>}
       </nav>
       <Sidebar collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(c => !c)} />
-      <LiveTicker prices={prices} connected={connected} />
-      <TopBar
-        onOpenCommandPalette={() => setCmdPaletteOpen(true)}
-        onToggleNotifications={() => setNotifOpen(true)}
-        connected={connected}
-      />
-      <main style={{
-        gridArea: 'main',
-        overflowY: 'auto',
-        overflowX: 'hidden',
-        padding: '1.5rem',
-      }}>
-        <div className="animate-in" key={location.pathname}>
-          <Outlet />
-        </div>
+      {!isDashboard && <LiveTicker prices={prices} connected={connected} />}
+      <TopBar onOpenCommandPalette={() => setCmdPaletteOpen(true)} onToggleNotifications={() => setNotifOpen(true)}
+        group={page?.group ?? 'Workspace'} page={page?.label ?? 'Firm setup'} signedIn={signedIn} />
+      <main className="desk-main" id="workspace-content" tabIndex={-1} key={location.pathname}>
+        <div className="desk-content"><Outlet /></div>
       </main>
       <CommandPalette open={cmdPaletteOpen} onClose={() => setCmdPaletteOpen(false)} />
       <NotificationPanel open={notifOpen} onClose={() => setNotifOpen(false)} />
@@ -76,7 +71,7 @@ function ProtectedRoute() {
   const location = useLocation();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   if (!isAuthenticated) return <Navigate to="/auth" state={{ returnTo: location.pathname }} replace />;
-  return <AppLayout />;
+  return <Outlet />;
 }
 
 export default function App() {
@@ -96,24 +91,26 @@ export default function App() {
         }}
       />
       <Suspense fallback={<p className="qe-loading" role="status">Loading workspace…</p>}>
-      <Routes>
-        <Route path="/auth" element={<AuthPage />} />
-        <Route path="/" element={<DashboardPage />} />
-        <Route path="/dashboard" element={<DashboardPage />} />
-        <Route element={<ProtectedRoute />}>
-          <Route path="/firm-setup" element={<FirmSetupPage />} />
-          <Route path="/agents" element={<AgentsPage />} />
-          <Route path="/trade" element={<TradePage />} />
-          <Route path="/strategies" element={<StrategiesPage />} />
-          <Route path="/backtest" element={<BacktestPage />} />
-          <Route path="/paper-trading" element={<PaperTradingPage />} />
-          <Route path="/trade-log" element={<TradeLogPage />} />
-          <Route path="/risk" element={<RiskPage />} />
-          <Route path="/risk-dashboard" element={<RiskDashboardPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        </Route>
-      </Routes>
+        <Routes>
+          <Route path="/auth" element={<AuthPage />} />
+          <Route element={<AppLayout />}>
+            <Route path="/" element={<DashboardPage />} />
+            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route element={<ProtectedRoute />}>
+              <Route path="/firm-setup" element={<FirmSetupPage />} />
+              <Route path="/agents" element={<AgentsPage />} />
+              <Route path="/trade" element={<TradePage />} />
+              <Route path="/strategies" element={<StrategiesPage />} />
+              <Route path="/backtest" element={<BacktestPage />} />
+              <Route path="/paper-trading" element={<PaperTradingPage />} />
+              <Route path="/trade-log" element={<TradeLogPage />} />
+              <Route path="/risk" element={<RiskPage />} />
+              <Route path="/risk-dashboard" element={<RiskDashboardPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            </Route>
+          </Route>
+        </Routes>
       </Suspense>
     </BrowserRouter>
   );

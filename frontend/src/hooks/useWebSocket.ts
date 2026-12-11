@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import type { WebSocketPrice } from '@/types';
 
-export function useWebSocket() {
+export function useWebSocket(enabled = true) {
   const [prices, setPrices] = useState<Record<string, WebSocketPrice>>({});
   const [connected, setConnected] = useState(false);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const clientRef = useRef<any>(null);
 
   useEffect(() => {
+    if (!enabled) return;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let stompClient: any = null;
 
@@ -58,7 +59,7 @@ export function useWebSocket() {
       disposed = true;
       if (stompClient) stompClient.deactivate();
     };
-  }, []);
+  }, [enabled]);
 
   return { prices, connected };
 }

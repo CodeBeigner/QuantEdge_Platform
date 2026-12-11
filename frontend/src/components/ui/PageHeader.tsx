@@ -6,14 +6,9 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, subtitle, children }: PageHeaderProps) {
   return (
-    <div className="page-header" style={{ marginBottom: '1.75rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div>
-          <h1>{title}</h1>
-          <div className="subtitle">{subtitle}</div>
-        </div>
-        {children}
-      </div>
-    </div>
+    <header className="page-header">
+      <div><h1>{title}</h1><p className="subtitle">{subtitle}</p></div>
+      {children && <div className="page-actions">{children}</div>}
+    </header>
   );
 }

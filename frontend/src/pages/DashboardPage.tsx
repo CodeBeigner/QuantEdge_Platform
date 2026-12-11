@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type snapshot from '../../public/research/qualification.json';
-import { Activity, BookOpen, ChartColumn, ClipboardList, FlaskConical, Layers, Radio, Shield, Wallet } from 'lucide-react';
+import { ArrowDownToLine, Check, CircleX, Clock3, Database, ShieldCheck } from 'lucide-react';
+import { PageHeader } from '@/components/ui/PageHeader';
 import './qualification.css';
 
 type Report = typeof snapshot;
@@ -21,39 +22,37 @@ function usable(report: Report) {
     && ['walk_forward', 'monte_carlo', 'calmar', 'stability'].every(k => typeof report.gates?.[k as keyof Report['gates']] === 'boolean');
 }
 
-const workspaces = [
-  { group: 'Research', items: [
-    { name: 'Qualification', href: '/dashboard', Icon: ChartColumn },
-    { name: 'Strategies', href: '/strategies', Icon: Layers },
-    { name: 'Backtest lab', href: '/backtest', Icon: FlaskConical },
-    { name: 'Strategy agents', href: '/agents', Icon: Radio },
-  ] },
-  { group: 'Trading', items: [
-    { name: 'Market depth', href: '/trade', Icon: Activity },
-    { name: 'Paper portfolio', href: '/paper-trading', Icon: ClipboardList },
-    { name: 'Trade log', href: '/trade-log', Icon: BookOpen },
-    { name: 'Risk limits', href: '/risk', Icon: Shield },
-    { name: 'Broker account', href: '/settings', Icon: Wallet },
-  ] },
-];
+const annualSeries = [
+  { key: 'net_return', label: 'Strategy' },
+  { key: 'holding_return', label: 'Buy and hold' },
+] as const;
 
 function AnnualReturns({ folds }: { folds: Report['folds'] }) {
-  const [series, setSeries] = useState<'net_return' | 'holding_return'>('net_return');
-  const maximum = Math.max(.01, ...folds.flatMap(row => [Math.abs(row.net_return), Math.abs(row.holding_return)]));
-  return <section className="qe-panel qe-chart" aria-labelledby="annual-heading">
-    <div className="qe-section-title"><h2 id="annual-heading">Annual net returns</h2>
-      <div className="qe-toggle" role="group" aria-label="Return series">
-        {(['net_return', 'holding_return'] as const).map(key =>
-          <button key={key} aria-pressed={series === key} onClick={() => setSeries(key)}>{key === 'net_return' ? 'Strategy' : 'Buy and hold'}</button>)}
-      </div>
+  const [series, setSeries] = useState<'both' | 'net_return' | 'holding_return'>('both');
+  const visible = annualSeries.filter(item => series === 'both' || item.key === series);
+  const values = folds.flatMap(row => annualSeries.map(item => row[item.key]));
+  const step = Math.max(.25, Math.ceil(Math.max(...values.map(Math.abs)) * 2) / 4);
+  const high = Math.max(step, Math.ceil(Math.max(...values) / step) * step);
+  const low = Math.min(-step, Math.floor(Math.min(...values) / step) * step);
+  const y = (value: number) => (high - value) * 100 / (high - low);
+  const ticks = Array.from({ length: Math.round((high-low)/step) + 1 }, (_, i) => high - step*i);
+  return <section className="desk-panel annual-panel" aria-labelledby="annual-heading">
+    <div className="panel-heading"><div><h2 id="annual-heading">Annual net returns</h2><p>Out-of-sample performance by year</p></div>
+      <select aria-label="Return series" value={series} onChange={e => setSeries(e.target.value as typeof series)}>
+        <option value="both">Compare both</option>{annualSeries.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
+      </select>
     </div>
-    <ul aria-label="Annual returns">{folds.map(row => {
-      const value = row[series];
-      const width = 50 * Math.abs(value) / maximum;
-      return <li key={row.year}><span>{row.year}</span><div className="qe-plot" aria-hidden="true">
-        <i className={value < 0 ? 'negative' : 'positive'} style={{ left: (value < 0 ? 50 - width : 50) + '%', width: width + '%' }} />
-      </div><b>{pct(value)}</b></li>;
-    })}</ul>
+    <div className="returns-legend">{visible.map(item => <span key={item.key}><i className={item.key}/>{item.label}</span>)}</div>
+    <div className="bar-chart" role="group" aria-label="Annual returns">
+      {ticks.map(tick => <div key={tick} className={'chart-rule ' + (tick === 0 ? 'zero' : '')} style={{top:y(tick)+'%'}}><span>{pct(tick)}</span></div>)}
+      <div className="chart-years">{folds.map(row => <div key={row.year} className="chart-year" tabIndex={0}
+        aria-label={row.year + ', ' + visible.map(item => item.label + ' ' + pct(row[item.key])).join(', ')}>
+        {visible.map(item => <div className="bar-slot" key={item.key}><i className={'data-bar '+item.key}
+          style={{top:y(Math.max(0,row[item.key]))+'%', height: Math.abs(row[item.key])*100/(high-low)+'%'}}/></div>)}
+        <span className="chart-year-label">{row.year}</span>
+        <span className="bar-tooltip" aria-hidden="true"><strong>{row.year}</strong>{visible.map(item => <span key={item.key}>{item.label} <b>{pct(row[item.key])}</b></span>)}</span>
+      </div>)}</div>
+    </div>
   </section>;
 }
 
@@ -73,35 +72,37 @@ export function QualificationReport({ report }: { report: Report }) {
     { name: 'Calmar', pass: gates.calmar, detail: ratio(candidate.calmar) + ' against ' + ratio(holding.calmar) + ' for holding. Requires at least 1.00 and a higher ratio than holding.' },
     { name: 'Parameter stability', pass: gates.stability, detail: 'Both neighboring windows must clear the same Calmar hurdle.' },
   ];
-  return <>
-    <header><span className="qe-scope">Paper research · Binance USD-M</span>
-      <h1>Strategy qualification</h1>
-      <p>{report.strategy} · Out of sample, January 2022 through December 2025</p>
-    </header>
-    <section className="qe-verdict" aria-label="Qualification result">
-      <strong className={ready ? 'qe-pass' : 'qe-fail'}>{ready ? 'Ready for paper evaluation' : 'Failed qualification'}</strong>
-      <span>{passed} of 4 gates passed</span>
-    </section>
-    <div className="qe-stats">
-      <div><span>After-cost return</span><b>{pct(candidate.net_return)}</b></div>
-      <div><span>Buy and hold</span><b>{pct(holding.net_return)}</b></div>
-      <div><span>Maximum drawdown</span><b>{pct(candidate.max_drawdown)}</b></div>
-      <div><span>Simulated fills</span><b>{candidate.fills}</b></div>
+  return <div className="qualification">
+    <PageHeader title="Strategy qualification" subtitle={report.strategy}>
+      <a className="desk-button" href="/research/qualification.json" download><ArrowDownToLine size={16}/>Download evidence</a>
+    </PageHeader>
+    <div className="study-meta"><span><Database size={14}/>Binance USD-M</span><span><Clock3 size={14}/>Jan 2022 – Dec 2025</span><PaperAutomationStatus/></div>
+    <div className="report-metrics">
+      {[{name:'After-cost return',value:pct(candidate.net_return),note:'60-day candidate',tone:candidate.net_return < 0 ? 'loss' : 'gain'},
+        {name:'Buy and hold',value:pct(holding.net_return),note:'Same market and costs',tone:holding.net_return < 0 ? 'loss' : 'gain'},
+        {name:'Maximum drawdown',value:pct(candidate.max_drawdown),note:'Peak to trough',tone:''},
+        {name:'Simulated fills',value:candidate.fills,note:'Across four test years',tone:''}].map(m =>
+        <div key={m.name}><span>{m.name}</span><b className={m.tone}>{m.value}</b><small>{m.note}</small></div>)}
     </div>
-    <AnnualReturns folds={report.folds} />
-    <h2>Qualification gates</h2>
-    <ul className="qe-checks">{checks.map(c => <li key={c.name}><div><b>{c.name}</b>
-      <span className={c.pass ? 'qe-pass' : 'qe-fail'}>{c.pass ? 'Passed' : 'Failed'}</span></div><p>{c.detail}</p></li>)}</ul>
-    <h2>Strategy and benchmark</h2>
-    <div className="qe-table"><table><thead><tr><th>Strategy</th><th>Net return</th><th>Annualized</th><th>Drawdown</th><th>Calmar</th></tr></thead>
-      <tbody>{comparisons.map(({ label, row }) => <tr key={label}><th>{label}</th><td>{pct(row.net_return)}</td><td>{pct(row.cagr)}</td><td>{pct(row.max_drawdown)}</td><td>{ratio(row.calmar)}</td></tr>)}</tbody></table></div>
-    <h2>Walk-forward results</h2>
-    <div className="qe-table"><table><thead><tr><th>Test year</th><th>Candidate</th><th>Holding</th><th>Bear days</th><th>Sideways days</th><th>Bull days</th></tr></thead>
+    <div className="study-panels"><AnnualReturns folds={report.folds}/>
+      <section className="desk-panel gate-panel">
+        <div className="panel-heading"><div><h2>Qualification gates</h2><p>{passed} of 4 gates passed</p></div><ShieldCheck size={20}/></div>
+        <ul className="study-gates">{checks.map(c => <li key={c.name}><details>
+          <summary><span>{c.name}</span><b className={'chip '+(c.pass?'gain':'loss')}>{c.pass ? <Check/> : <CircleX/>}{c.pass ? 'Passed' : 'Failed'}</b></summary>
+          <p>{c.detail}</p>
+        </details></li>)}</ul>
+        <strong className={'study-verdict '+(ready?'gain':'loss')}>{ready ? 'Ready for paper evaluation' : 'Failed qualification'}</strong>
+      </section>
+    </div>
+    <section className="desk-panel"><div className="panel-heading"><h2>Strategy and benchmark</h2></div>
+    <div className="scroll-table"><table><thead><tr><th>Strategy</th><th>Net return</th><th>Annualized</th><th>Drawdown</th><th>Calmar</th></tr></thead>
+      <tbody>{comparisons.map(({ label, row }) => <tr key={label}><th>{label}</th><td className={row.net_return < 0 ? 'loss':'gain'}>{pct(row.net_return)}</td><td>{pct(row.cagr)}</td><td>{pct(row.max_drawdown)}</td><td>{ratio(row.calmar)}</td></tr>)}</tbody></table></div></section>
+    <section className="desk-panel"><div className="panel-heading"><h2>Walk-forward results</h2></div>
+    <div className="scroll-table"><table><thead><tr><th>Test year</th><th>Candidate</th><th>Holding</th><th>Bear days</th><th>Sideways days</th><th>Bull days</th></tr></thead>
       <tbody>{report.folds.map(f => <tr key={f.year}><th>{f.year}</th><td>{pct(f.net_return)}</td><td>{pct(f.holding_return)}</td><td>{f.regimes.bear ?? 0}</td><td>{f.regimes.sideways ?? 0}</td><td>{f.regimes.bull ?? 0}</td></tr>)}</tbody></table></div>
-    <p>Each year uses a regime model fitted on the preceding year. The candidate can hold a long position or cash.
-      Both portfolios pay 5 basis points in fees and 5 in slippage per side, plus historical funding on open positions.</p>
-    <p><a href="/research/qualification.json" download>Download benchmark evidence</a></p>
-  </>;
+    <p className="panel-note">Each year uses a regime model fitted on the preceding year. The candidate can hold a long position or cash.
+      Both portfolios pay 5 basis points in fees and 5 in slippage per side, plus historical funding on open positions.</p></section>
+  </div>;
 }
 
 function PaperAutomationStatus() {
@@ -127,7 +128,7 @@ function PaperAutomationStatus() {
     const timer = window.setInterval(update, 30_000);
     return () => { controller.abort(); window.clearInterval(timer); };
   }, []);
-  return <div className="qe-automation"><strong>Paper automation</strong><span>{status}</span></div>;
+  return <span className="automation-status"><i/>Paper automation · {status}</span>;
 }
 
 export default function DashboardPage() {
@@ -146,15 +147,8 @@ export default function DashboardPage() {
       }).catch(() => { if (!ctrl.signal.aborted) setError(true); });
     return () => ctrl.abort();
   }, []);
-  return <div className="qe-shell">
-    <a className="qe-skip" href="#qualification">Skip to qualification</a>
-    <aside className="qe-rail"><a className="qe-brand" href="/dashboard"><span aria-hidden="true">Q</span>QuantEdge</a>
-      <nav aria-label="Workspace navigation">{workspaces.map(group => <div key={group.group}>
-        <h2>{group.group}</h2>{group.items.map(({ name, href, Icon }) => <a key={href} href={href}
-          aria-current={href === '/dashboard' ? 'page' : undefined}><Icon size={16} aria-hidden="true" />{name}</a>)}
-      </div>)}</nav><PaperAutomationStatus />
-    </aside>
-    <main className="qe-report" id="qualification" tabIndex={-1}>
-    {report ? <QualificationReport report={report} /> : <p role="status">{error ? 'Qualification evidence unavailable. Status unverified.' : 'Loading qualification evidence…'}</p>}
-  </main></div>;
+  if (report) return <QualificationReport report={report}/>;
+  return <section><PageHeader title="Strategy qualification" subtitle="Out-of-sample strategy research" />
+    <PaperAutomationStatus/><p className="desk-notice" role="status">{error ? 'Qualification evidence unavailable. Status unverified.' : 'Loading qualification evidence…'}</p>
+  </section>;
 }

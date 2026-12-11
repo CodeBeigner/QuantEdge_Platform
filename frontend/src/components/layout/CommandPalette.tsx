@@ -26,8 +26,8 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
   const nav = (path: string) => () => { navigate(path); onClose(); };
 
-  const actions: Action[] = navItems.map(({ path, label, icon }) => ({
-    id: path, label, icon, section: 'Navigate', onSelect: nav(path),
+  const actions: Action[] = navItems.map(({ path, label, icon, group }) => ({
+    id: path, label, icon, section: group, onSelect: nav(path),
   }));
 
   const filtered = query.trim()
@@ -46,7 +46,12 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
     if (open) {
       setQuery('');
       setSelectedIndex(0);
-      requestAnimationFrame(() => inputRef.current?.focus());
+      const trigger = document.activeElement;
+      const frame = requestAnimationFrame(() => inputRef.current?.focus());
+      return () => {
+        cancelAnimationFrame(frame);
+        if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
+      };
     }
   }, [open]);
 
@@ -88,6 +93,7 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
   return (
     <div className="overlay-glass" onClick={onClose}>
       <div
+        role="dialog" aria-label="Search workspace"
         className="overlay-glass-content"
         style={{ width: 560, maxWidth: '90vw' }}
         onClick={(e) => e.stopPropagation()}
