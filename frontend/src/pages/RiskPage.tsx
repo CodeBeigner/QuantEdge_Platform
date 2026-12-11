@@ -20,6 +20,7 @@ function pct(used: number, limit: number) {
 /* ─── Status Banner ─── */
 
 function StatusBanner({ health, riskConfig }: { health?: SystemHealth; riskConfig?: RiskConfig }) {
+  if (!health || !riskConfig) return null;
   const riskEngineUp = health?.components?.riskEngine?.status === 'UP';
 
   // Determine if daily loss or drawdown is breached
@@ -27,19 +28,19 @@ function StatusBanner({ health, riskConfig }: { health?: SystemHealth; riskConfi
   const balance = account?.balance ?? 0;
   const peakEquity = account?.peakEquity ?? 0;
 
-  const maxDrawdownLimit = riskConfig?.maxDrawdownPct ?? 15;
+  const maxDrawdownLimit = (riskConfig?.maxDrawdownPct ?? 0.15) * 100;
 
   // Drawdown: (peak - current) / peak * 100
   const currentDrawdownPct = peakEquity > 0 ? ((peakEquity - balance) / peakEquity) * 100 : 0;
   const drawdownBreached = currentDrawdownPct >= maxDrawdownLimit;
 
   // We don't have a real-time daily loss value from the API, so we rely on risk engine status
-  const isHalted = !riskEngineUp || drawdownBreached;
+  const isHalted = !riskEngineUp || drawdownBreached || account.dailyRealizedLoss >= peakEquity * riskConfig.dailyLossHaltPct;
 
   const dotColor = isHalted ? '#ef4444' : '#22c55e';
   const label = isHalted
-    ? 'RISK ENGINE: HALTED'
-    : 'RISK ENGINE: ARMED (7 checks active)';
+    ? 'Risk limit reached or engine unavailable'
+    : 'Within account loss limits';
 
   return (
     <div
@@ -199,36 +200,36 @@ export default function RiskPage() {
   const peakEquity = account?.peakEquity ?? 0;
   const openPositions = account?.openPositions ?? 0;
 
-  // Daily loss: we use a rough proxy — (peak - balance) as today's loss for display
-  // A real implementation would track intraday PnL; we use what's available
-  const dailyLossUsed = peakEquity > 0 ? Math.max(0, peakEquity - balance) : 0;
-  const dailyLossLimit = peakEquity * ((riskConfig?.dailyLossHaltPct ?? 5) / 100);
+  const dailyLossUsed = account?.dailyRealizedLoss ?? 0;
+  const dailyLossLimit = peakEquity * (riskConfig?.dailyLossHaltPct ?? 0.05);
 
   // Drawdown
   const currentDrawdownPct = peakEquity > 0 ? ((peakEquity - balance) / peakEquity) * 100 : 0;
-  const maxDrawdownLimit = riskConfig?.maxDrawdownPct ?? 15;
+  const maxDrawdownLimit = (riskConfig?.maxDrawdownPct ?? 0.15) * 100;
 
   // Drawdown bar color
   const drawdownColor = useMemo(() => {
-    if (currentDrawdownPct > 13) return '#ef4444';
-    if (currentDrawdownPct > 10) return '#f97316';
+    if (currentDrawdownPct >= maxDrawdownLimit) return '#ef4444';
+    if (currentDrawdownPct >= 0.8 * maxDrawdownLimit) return '#f97316';
     return '#22c55e';
-  }, [currentDrawdownPct]);
+  }, [currentDrawdownPct, maxDrawdownLimit]);
 
   // Positions
   const maxPositions = riskConfig?.maxConcurrentPositions ?? 3;
 
-  // Effective leverage — we don't have a real-time value, show 0/max
+  const leverage = balance > 0 && account ? account.exposure / balance : null;
   const maxLeverage = riskConfig?.maxEffectiveLeverage ?? 5;
 
   const isLoading = configLoading || healthLoading;
+
+  if (!isLoading && (!riskConfig || !health)) return <p role="alert">Risk limits or account balances could not be loaded. <button onClick={() => { queryClient.invalidateQueries({ queryKey: ['risk-config'] }); queryClient.invalidateQueries({ queryKey: ['system-health'] }); }}>Retry</button></p>;
 
   // Handlers
   function startEdit(row: ParamRow) {
     if (!riskConfig) return;
     const val = riskConfig[row.key];
     setEditingKey(row.key);
-    setEditValue(typeof val === 'number' ? val.toString() : '');
+    setEditValue(typeof val === 'number' ? (row.suffix === '%' ? Number((val * 100).toFixed(4)) : val).toString() : '');
   }
 
   function cancelEdit() {
@@ -237,18 +238,18 @@ export default function RiskPage() {
   }
 
   function saveEdit(row: ParamRow) {
-    const num = parseFloat(editValue);
-    if (isNaN(num)) {
-      toast.error('Invalid number');
+    const num = Number(editValue);
+    if (!Number.isFinite(num) || num <= 0 || (row.suffix === '%' && num > 100) || (row.key === 'maxConcurrentPositions' && !Number.isInteger(num))) {
+      toast.error('Enter a positive value within the limit shown. Percentages must be at most 100.');
       return;
     }
-    updateMutation.mutate({ [row.key]: num } as Partial<RiskConfig>);
+    updateMutation.mutate({ [row.key]: row.suffix === '%' ? Number((num / 100).toFixed(4)) : num } as Partial<RiskConfig>);
   }
 
   function formatValue(row: ParamRow, config: RiskConfig): string {
     const val = config[row.key];
     if (typeof val !== 'number') return String(val);
-    return `${val.toFixed(row.decimals)}${row.suffix}`;
+    return `${(row.suffix === '%' ? val * 100 : val).toLocaleString('en-US', { minimumFractionDigits: row.decimals, maximumFractionDigits: Math.max(2, row.decimals) })}${row.suffix}`;
   }
 
   return (
@@ -296,7 +297,7 @@ export default function RiskPage() {
 
             <BudgetBar
               label="Max Drawdown"
-              valueText={`${currentDrawdownPct.toFixed(2)}% / ${maxDrawdownLimit.toFixed(0)}%`}
+              valueText={`${currentDrawdownPct.toFixed(2)}% / ${maxDrawdownLimit.toLocaleString('en-US', { maximumFractionDigits: 2 })}%`}
               percentage={pct(currentDrawdownPct, maxDrawdownLimit)}
               fillColor={drawdownColor}
             />
@@ -310,8 +311,8 @@ export default function RiskPage() {
 
             <BudgetBar
               label="Eff. Leverage"
-              valueText={`0.0x / ${maxLeverage.toFixed(1)}x`}
-              percentage={0}
+              valueText={`${leverage == null ? '—' : leverage.toFixed(2) + 'x'} / ${maxLeverage.toFixed(1)}x`}
+              percentage={leverage == null ? 0 : pct(leverage, maxLeverage)}
               fillColor="#adc6ff"
             />
           </div>
@@ -422,6 +423,7 @@ export default function RiskPage() {
                         <td style={{ padding: '14px 28px' }}>
                           {isEditing ? (
                             <input
+                              aria-label={row.label}
                               type="number"
                               step={row.step}
                               value={editValue}

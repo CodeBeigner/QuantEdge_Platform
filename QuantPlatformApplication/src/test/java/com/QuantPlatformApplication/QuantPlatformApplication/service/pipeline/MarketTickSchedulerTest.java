@@ -1,7 +1,8 @@
 package com.QuantPlatformApplication.QuantPlatformApplication.service.pipeline;
 
 import com.QuantPlatformApplication.QuantPlatformApplication.engine.model.MultiTimeFrameData;
-import com.QuantPlatformApplication.QuantPlatformApplication.engine.model.RiskParameters;
+import com.QuantPlatformApplication.QuantPlatformApplication.service.paper.PaperRiskPolicy;
+import com.QuantPlatformApplication.QuantPlatformApplication.model.entity.RiskConfig;
 import com.QuantPlatformApplication.QuantPlatformApplication.service.StrategyOrchestrator;
 import org.junit.jupiter.api.Test;
 
@@ -20,6 +21,14 @@ import static org.mockito.Mockito.when;
 
 class MarketTickSchedulerTest {
 
+    private final PaperRiskPolicy policy = mock(PaperRiskPolicy.class);
+
+    @org.junit.jupiter.api.BeforeEach
+    void setupPolicy() {
+        when(policy.current()).thenReturn(RiskConfig.builder().executionMode("HUMAN_IN_LOOP")
+            .maxConcurrentPositions(2).build());
+    }
+
     @Test
     void runOnce_buildsDataAndEvaluatesForEachSymbol() {
         MultiTimeFrameDataBuilder builder = mock(MultiTimeFrameDataBuilder.class);
@@ -29,14 +38,14 @@ class MarketTickSchedulerTest {
 
         MarketTickScheduler scheduler = new MarketTickScheduler(
             builder, orchestrator, mock(TradeLogRepository.class), List.of("BTCUSDT", "ETHUSDT"),
-            500.0, 500.0, RiskParameters.builder().build(), "AUTONOMOUS");
+            500.0, 500.0, policy);
 
         scheduler.runOnce();
 
         verify(builder).buildAt(eq("BTCUSDT"), any());
         verify(builder).buildAt(eq("ETHUSDT"), any());
         verify(orchestrator, times(2)).evaluateStrategies(
-            any(), anyDouble(), anyDouble(), anyDouble(), anyDouble(), any(Set.class), any(), anyString());
+            any(), anyDouble(), anyDouble(), anyDouble(), anyDouble(), any(Set.class), org.mockito.ArgumentMatchers.argThat(p -> p.getMaxConcurrentPositions() == 2), eq("HUMAN_IN_LOOP"));
     }
 
     @Test
@@ -49,11 +58,11 @@ class MarketTickSchedulerTest {
 
         MarketTickScheduler scheduler = new MarketTickScheduler(
             builder, orchestrator, mock(TradeLogRepository.class), List.of("BTCUSDT", "ETHUSDT"),
-            500.0, 500.0, RiskParameters.builder().build(), "AUTONOMOUS");
+            500.0, 500.0, policy);
 
         scheduler.runOnce(); // must not throw
 
         verify(orchestrator, times(1)).evaluateStrategies(
-            any(), anyDouble(), anyDouble(), anyDouble(), anyDouble(), any(Set.class), any(), anyString());
+            any(), anyDouble(), anyDouble(), anyDouble(), anyDouble(), any(Set.class), org.mockito.ArgumentMatchers.argThat(p -> p.getMaxConcurrentPositions() == 2), eq("HUMAN_IN_LOOP"));
     }
 }

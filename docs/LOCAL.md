@@ -20,6 +20,8 @@ The terminal prints the URL once the app, database, Redis and dashboard proxy ar
 
 Run the launcher without flags for on-demand research with scheduled jobs off. Adding `--delta-testnet` enables the testnet account viewer with a dedicated encryption key. The standard launcher keeps exchange order execution off. It uses loopback ports 4173, 48080, 45432 and 46379. Logs are in `.tmp/local-paper-logs/`. PostgreSQL, the application signing keys and the paper entry switch persist across restarts in the gitignored `.local-paper/`. To back up this directory consistently, first stop the launcher and keep its database and key files together.
 
+Under **Risk**, enter limits as percentages. For example, entering 2.5% saves a 0.025 fraction. **Settings → Execution** changes how the next scheduled evaluation handles signals. Automatic paper fills also require scheduling and new entries to be enabled. Alerts-only mode leaves simulated positions unopened. In the loopback launcher the first registered workspace account can change the shared policy. Other deployments require an administrator for writes. Existing personal preference rows are preserved.
+
 The minimum stack includes the React build, Spring Boot, PostgreSQL and Redis. Market data sync, paper risk checks and position monitoring run in Spring. ML training, the optional Python services and observability servers can be run separately for their respective experiments. The default preview identifies optional-service requests as offline. The Mac must be awake, connected and running the launcher for scheduled processing.
 
 ## Account linking

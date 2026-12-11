@@ -28,7 +28,7 @@ public class AccountStateTracker {
     @Getter private double currentExposure;
     @Getter private final Set<String> openPositionSymbols = new HashSet<>();
 
-    static AccountStateTracker restore(List<TradeLog> trades, double initialBalance,
+    public static AccountStateTracker restore(List<TradeLog> trades, double initialBalance,
                                        double initialPeak, LocalDate today) {
         AccountStateTracker state = new AccountStateTracker();
         state.initialize(initialBalance);
@@ -37,7 +37,8 @@ public class AccountStateTracker {
         trades.stream().filter(t -> "CLOSED".equals(t.getStatus()))
             .sorted(Comparator.comparing(TradeLog::getClosedAt).thenComparing(TradeLog::getId))
             .forEach(t -> {
-                Number value = (Number) t.getOutcome().get("realized_pnl");
+                Object raw = t.getOutcome() == null ? null : t.getOutcome().get("realized_pnl");
+                if (!(raw instanceof Number value)) throw new IllegalStateException("Missing realized paper P&L");
                 double pnl = value.doubleValue();
                 if (!Double.isFinite(pnl)) throw new IllegalStateException("Invalid paper P&L");
                 state.currentBalance += pnl;

@@ -114,7 +114,11 @@ function PaperAutomationStatus() {
         if (!response.ok) throw new Error();
         const data = await response.json();
         if (typeof data.schedulerEnabled !== 'boolean' || typeof data.entriesAllowed !== 'boolean') throw new Error();
-        setStatus(!data.schedulerEnabled ? 'Scheduler off' : data.entriesAllowed ? 'Experimental entries enabled' : 'New entries paused');
+        if (!data.schedulerEnabled) setStatus('Scheduler off');
+        else if (!data.entriesAllowed) setStatus('New entries paused');
+        else if (data.executionMode === 'AUTONOMOUS') setStatus('Experimental entries enabled');
+        else if (data.executionMode === 'HUMAN_IN_LOOP') setStatus('Alerts only');
+        else setStatus('Routing mode unavailable');
       } catch {
         if (!controller.signal.aborted) setStatus('Status unavailable');
       }

@@ -51,3 +51,7 @@ The launcher starts PostgreSQL, Redis, Spring and the dashboard with a persisten
 ## Measure observed paper returns
 
 The rolling paper monitor now annualizes daily realized equity returns over complete UTC days and uses the actual elapsed ledger history. The isolated drawdown fixture loses $60 on $600 of opening equity and reports 10%, even with reversed input order. With zero trades, drawdown and Sharpe are unavailable and no monitoring criteria pass. These are gross paper metrics. After-cost qualification is reported separately.
+
+## Share one policy across paper controls and scheduler
+
+Read the system paper ledger and its risk policy in both the scheduler and operator views. A saved 2.5% limit round-trips as 0.025. Tests verify that an out-of-range update is rejected, a blank workspace reports its $500 initial equity, and the scheduler reads the saved mode and limits. Local writes are restricted to the first registered account on the loopback launcher or an administrator. Personal preference rows remain intact.

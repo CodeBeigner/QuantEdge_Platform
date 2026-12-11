@@ -1,7 +1,7 @@
 package com.QuantPlatformApplication.QuantPlatformApplication.service.pipeline;
 
 import com.QuantPlatformApplication.QuantPlatformApplication.engine.model.MultiTimeFrameData;
-import com.QuantPlatformApplication.QuantPlatformApplication.engine.model.RiskParameters;
+import com.QuantPlatformApplication.QuantPlatformApplication.service.paper.PaperRiskPolicy;
 import com.QuantPlatformApplication.QuantPlatformApplication.service.StrategyOrchestrator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,8 +36,7 @@ public class MarketTickScheduler {
     private final List<String> symbols;
     private final double balance;
     private final double peakEquity;
-    private final RiskParameters riskParams;
-    private final String executionMode;
+    private final PaperRiskPolicy policy;
 
     @Autowired
     public MarketTickScheduler(
@@ -46,10 +45,8 @@ public class MarketTickScheduler {
             @Value("${quantedge.paper.symbols:BTCUSDT,ETHUSDT}") String symbolsCsv,
             @Value("${quantedge.paper.balance:500.0}") double balance,
             @Value("${quantedge.paper.peakEquity:500.0}") double peakEquity,
-            RiskParameters riskParams,
-            @Value("${quantedge.paper.mode:AUTONOMOUS}") String executionMode) {
-        this(builder, orchestrator, ledger, Arrays.asList(symbolsCsv.split(",")),
-             balance, peakEquity, riskParams, executionMode);
+            PaperRiskPolicy policy) {
+        this(builder, orchestrator, ledger, Arrays.asList(symbolsCsv.split(",")), balance, peakEquity, policy);
     }
 
     // Visible for tests — bypasses @Value parsing.
@@ -57,15 +54,14 @@ public class MarketTickScheduler {
                         StrategyOrchestrator orchestrator,
                         TradeLogRepository ledger, List<String> symbols,
                         double balance, double peakEquity,
-                        RiskParameters riskParams, String executionMode) {
+                        PaperRiskPolicy policy) {
         this.ledger = ledger;
         this.builder = builder;
         this.orchestrator = orchestrator;
         this.symbols = symbols;
         this.balance = balance;
         this.peakEquity = peakEquity;
-        this.riskParams = riskParams;
-        this.executionMode = executionMode;
+        this.policy = policy;
     }
 
     @Scheduled(cron = "${quantedge.paper.cron:0 1/15 * * * *}", zone = "UTC")
@@ -78,6 +74,8 @@ public class MarketTickScheduler {
     public synchronized void runOnce() {
         var cutoff = java.time.Instant.now();
         LocalDate asOf = LocalDate.ofInstant(cutoff, java.time.ZoneOffset.UTC);
+        var config = policy.current();
+        var riskParams = PaperRiskPolicy.parameters(config);
         for (String symbol : symbols) {
             String trimmed = symbol.trim();
             if (trimmed.isEmpty()) continue;
@@ -91,7 +89,7 @@ public class MarketTickScheduler {
                     state.getCurrentExposure(), state.getDailyRealizedLoss(),
                     state.getOpenPositionSymbols(),
                     riskParams,
-                    executionMode);
+                    config.getExecutionMode());
             } catch (Exception e) {
                 log.warn("Tick evaluation failed for {}: {}", trimmed, e.getMessage());
             }

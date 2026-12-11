@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Value;
 import com.QuantPlatformApplication.QuantPlatformApplication.model.entity.TradeLog;
 import com.QuantPlatformApplication.QuantPlatformApplication.repository.TradeLogRepository;
 import com.QuantPlatformApplication.QuantPlatformApplication.service.paper.PaperMetricsService;
+import com.QuantPlatformApplication.QuantPlatformApplication.service.paper.PaperRiskPolicy;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,14 +26,16 @@ public class PaperTradingController {
     private static final long SYSTEM_PAPER_USER_ID = 0L;
 
     private final PaperMetricsService metrics;
+    private final PaperRiskPolicy riskPolicy;
     private final TradeLogRepository tradeLogRepo;
 
     @Value("${quantedge.scheduling.enabled:true}")
     private boolean schedulingEnabled;
 
     @GetMapping("/automation")
-    public Map<String, Boolean> automation() {
-        return Map.of("schedulerEnabled", schedulingEnabled, "entriesAllowed", tradeLogRepo.paperEntriesAllowed());
+    public Map<String, Object> automation() {
+        return Map.of("schedulerEnabled", schedulingEnabled, "entriesAllowed", tradeLogRepo.paperEntriesAllowed(),
+            "executionMode", riskPolicy.current().getExecutionMode());
     }
 
     @GetMapping("/metrics")

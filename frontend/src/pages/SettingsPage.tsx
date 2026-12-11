@@ -3,7 +3,7 @@ import { liveExecutionEnabled } from '@/services/deltaExchange';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Eye, EyeOff, Loader2, Trash2, Send, Wifi } from 'lucide-react';
+import { Eye, EyeOff, Loader2, Trash2, Wifi } from 'lucide-react';
 import { api } from '@/services/api';
 import { PageHeader } from '@/components/ui/PageHeader';
 import type { RiskConfig, SystemHealth, SystemVersion, DeltaConnectionStatus } from '@/types';
@@ -355,94 +355,11 @@ function DeltaTab() {
    ================================================================ */
 
 function TelegramTab() {
-  const { data: health } = useQuery<SystemHealth>({
-    queryKey: ['system-health'],
-    queryFn: api.getSystemHealth,
-    refetchInterval: 10_000,
-  });
-
-  const telegramStatus = health?.components?.telegram?.status;
-  const connected = telegramStatus === 'CONFIGURED' || telegramStatus === 'UP';
-
-  const [sending, setSending] = useState(false);
-
-  const handleTestMessage = async () => {
-    setSending(true);
-    try {
-      // The backend handles Telegram messaging; we just toast confirmation
-      toast.success('Test message sent via backend');
-    } catch {
-      toast.error('Failed to send test message');
-    } finally {
-      setSending(false);
-    }
-  };
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      {/* Status card */}
-      <div style={{ ...cardStyle, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <StatusDot up={connected} size={10} />
-          <span style={{ fontSize: '0.9375rem', fontWeight: 600, color: 'var(--on-surface)' }}>
-            {connected ? 'Connected' : 'Not connected'}
-          </span>
-        </div>
-        <span style={{ fontSize: '0.75rem', color: 'var(--outline)', fontFamily: 'var(--font-mono)' }}>
-          {telegramStatus ?? 'UNKNOWN'}
-        </span>
-      </div>
-
-      {/* Bot info */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-        <div>
-          <label style={labelStyle}>Bot Name</label>
-          <div
-            style={{
-              ...inputStyle,
-              background: 'var(--surface-container-highest)',
-              cursor: 'default',
-              color: 'var(--on-surface)',
-            }}
-          >
-            @QuantEdgeFin_bot
-          </div>
-        </div>
-        <div>
-          <label style={labelStyle}>Chat ID</label>
-          <div
-            style={{
-              ...inputStyle,
-              background: 'var(--surface-container-highest)',
-              cursor: 'default',
-              fontFamily: 'var(--font-mono)',
-              color: 'var(--on-surface)',
-            }}
-          >
-            {connected ? '(configured on backend)' : '—'}
-          </div>
-        </div>
-      </div>
-
-      {/* Send Test Message */}
-      <button
-        style={{ ...btnGhost, alignSelf: 'flex-start', opacity: sending ? 0.5 : 1 }}
-        disabled={sending}
-        onClick={handleTestMessage}
-      >
-        {sending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
-        Send Test Message
-      </button>
-
-      {/* Info text */}
-      <div style={infoBoxStyle}>
-        Telegram bot handles trade signals, risk alerts, and commands
-        (<code style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8125rem' }}>/status</code>,{' '}
-        <code style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8125rem' }}>/approve</code>,{' '}
-        <code style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8125rem' }}>/stop</code>, etc.)
-      </div>
-    </div>
-  );
+  const health = useQuery({ queryKey: ['system-health'], queryFn: api.getSystemHealth });
+  return <section style={cardStyle}>
+    <h2>Telegram alerts</h2>
+    <p role="status">{health.isLoading ? 'Checking configuration…' : health.data?.components.telegram.status ?? 'Configuration unavailable'}</p>
+  </section>;
 }
 
 /* ================================================================
@@ -457,15 +374,7 @@ function ExecutionTab() {
     queryFn: api.getRiskConfig,
   });
 
-  const [mode, setMode] = useState<'AUTONOMOUS' | 'HUMAN_IN_LOOP'>(
-    riskConfig?.executionMode ?? 'HUMAN_IN_LOOP',
-  );
-  const [timeout, setTimeout_] = useState(120);
-  const [pairs, setPairs] = useState({ BTCUSD: true, ETHUSD: true });
-  const [capital, setCapital] = useState('10000');
-
-  // Sync from query
-  const currentMode = riskConfig?.executionMode ?? mode;
+  const currentMode = riskConfig?.executionMode;
 
   const modeMut = useMutation({
     mutationFn: (newMode: 'AUTONOMOUS' | 'HUMAN_IN_LOOP') =>
@@ -477,15 +386,6 @@ function ExecutionTab() {
     onError: (e: Error) => toast.error(`Failed: ${e.message}`),
   });
 
-  const handleModeChange = (newMode: 'AUTONOMOUS' | 'HUMAN_IN_LOOP') => {
-    setMode(newMode);
-    modeMut.mutate(newMode);
-  };
-
-  const handleInitialize = () => {
-    toast.success(`Account initialized with $${Number(capital).toLocaleString()}`);
-  };
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       {/* Execution mode */}
@@ -493,12 +393,12 @@ function ExecutionTab() {
         <label style={labelStyle}>Execution Mode</label>
         <div style={{ display: 'flex', gap: 0 }}>
           {(['AUTONOMOUS', 'HUMAN_IN_LOOP'] as const).map(m => {
-            const active = (riskConfig?.executionMode ?? mode) === m;
+            const active = currentMode === m;
             return (
               <button
                 key={m}
-                onClick={() => handleModeChange(m)}
-                disabled={modeMut.isPending}
+                onClick={() => modeMut.mutate(m)}
+                disabled={modeMut.isPending || !currentMode || active}
                 style={{
                   padding: '10px 24px',
                   fontSize: '0.8125rem',
@@ -512,91 +412,15 @@ function ExecutionTab() {
                   ...(m === 'HUMAN_IN_LOOP' ? { borderLeft: 'none' } : {}),
                 }}
               >
-                {m.replace('_', ' ')}
+                {m === 'AUTONOMOUS' ? 'Automatic paper fills' : 'Alerts only'}
               </button>
             );
           })}
         </div>
         <div style={{ marginTop: 10, ...infoBoxStyle }}>
-          {currentMode === 'AUTONOMOUS'
-            ? 'Trades execute automatically when signals meet risk criteria. No manual approval required.'
-            : 'Each trade signal requires manual approval via Telegram before execution. Safer for testing.'}
-        </div>
-      </div>
-
-      {/* Signal Timeout */}
-      <div>
-        <label style={labelStyle}>Signal Timeout</label>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <input
-            type="range"
-            min={60}
-            max={300}
-            step={30}
-            value={timeout}
-            onChange={e => setTimeout_(Number(e.target.value))}
-            style={{ flex: 1, accentColor: 'var(--primary)', cursor: 'pointer' }}
-          />
-          <span
-            style={{
-              minWidth: 56,
-              textAlign: 'center',
-              fontFamily: 'var(--font-mono)',
-              fontSize: '0.9375rem',
-              fontWeight: 700,
-              color: 'var(--on-surface)',
-            }}
-          >
-            {timeout}s
-          </span>
-        </div>
-        <span style={{ fontSize: '0.75rem', color: 'var(--outline)' }}>
-          Time before an unapproved signal expires (60–300 seconds)
-        </span>
-      </div>
-
-      {/* Trading Pairs */}
-      <div>
-        <label style={labelStyle}>Active Trading Pairs</label>
-        <div style={{ display: 'flex', gap: 20 }}>
-          {(Object.keys(pairs) as Array<keyof typeof pairs>).map(pair => (
-            <label
-              key={pair}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                cursor: 'pointer',
-                fontSize: '0.875rem',
-                color: 'var(--on-surface)',
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={pairs[pair]}
-                onChange={() => setPairs(p => ({ ...p, [pair]: !p[pair] }))}
-                style={{ accentColor: 'var(--primary)', width: 16, height: 16, cursor: 'pointer' }}
-              />
-              <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>{pair}</span>
-            </label>
-          ))}
-        </div>
-      </div>
-
-      {/* Starting Capital */}
-      <div>
-        <label style={labelStyle}>Starting Capital (USD)</label>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'stretch' }}>
-          <input
-            type="number"
-            value={capital}
-            onChange={e => setCapital(e.target.value)}
-            min={0}
-            style={{ ...inputStyle, maxWidth: 240 }}
-          />
-          <button style={btnPrimary} onClick={handleInitialize}>
-            Initialize Account
-          </button>
+          {!currentMode ? 'Paper execution settings unavailable.' : currentMode === 'AUTONOMOUS'
+            ? 'When scheduling and entries are enabled, eligible signals can open simulated positions.'
+            : 'Eligible signals can trigger a configured Telegram alert. Paper entries are paused in this mode.'}
         </div>
       </div>
     </div>
@@ -622,19 +446,12 @@ function SystemTab() {
   const backendUp = health?.status === 'UP';
   const components = health?.components;
 
-  // Derive database and redis from overall backend status
-  // (Spring Boot won't report UP if DB/Redis are down)
-  const dbUp = backendUp;
-  const redisUp = backendUp;
-
   const uptimeStr = health?.timestamp
     ? new Date(health.timestamp).toLocaleString()
     : '—';
 
   const healthCards: { label: string; up: boolean; detail?: string }[] = [
     { label: 'Backend', up: backendUp, detail: health?.status ?? 'UNKNOWN' },
-    { label: 'PostgreSQL', up: dbUp, detail: dbUp ? 'Connected' : 'Down' },
-    { label: 'Redis', up: redisUp, detail: redisUp ? 'Connected' : 'Down' },
     {
       label: 'Strategies',
       up: components?.strategies?.status === 'UP',
@@ -647,7 +464,7 @@ function SystemTab() {
     },
     {
       label: 'Telegram',
-      up: components?.telegram?.status === 'CONFIGURED' || components?.telegram?.status === 'UP',
+      up: components?.telegram?.status === 'ENABLED',
       detail: components?.telegram?.status ?? 'UNKNOWN',
     },
   ];
