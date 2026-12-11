@@ -34,7 +34,11 @@ public class RateLimitInterceptor implements HandlerInterceptor {
             Object handler) throws Exception {
 
         String clientIp = getClientIp(request);
-        String key = "rate_limit:" + clientIp;
+        // Dashboard polling must never consume the operator's stop-command budget.
+        boolean stopping = "POST".equals(request.getMethod())
+                && (request.getContextPath() + "/api/v1/paper/quote-session/stop").equals(request.getRequestURI())
+                && request.getUserPrincipal() != null;
+        String key = stopping ? "rate_limit:paper_stop:" + request.getUserPrincipal().getName() : "rate_limit:" + clientIp;
 
         try {
             Long count = redisTemplate.opsForValue().increment(key);

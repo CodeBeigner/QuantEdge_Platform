@@ -18,7 +18,7 @@ public class QuoteSession {
     private final QuoteSignal signal = new QuoteSignal();
     private final long[] decisionNs = new long[2048];
     private int samples, cursor;
-    private long received, rejected, evaluated, lastArrivalLag, lastId, lastEvent, lastActionNs, lastCommitUs;
+    private long received, rejected, evaluated, fills, lastArrivalLag, lastId, lastEvent, lastActionNs, lastCommitUs;
     private boolean armed, connected, recovered;
     private TradeLog position;
     private String message = "Waiting for market data";
@@ -42,9 +42,12 @@ public class QuoteSession {
         latest = null;
         signal.reset();
         if (!up) message = "Market feed disconnected";
+        else if (!armed && position == null) message = "Ready to start when quotes are fresh";
     }
 
     public synchronized Status control(boolean start) {
+        if (start && !armed && position != null)
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Wait for the open position to close");
         if (start && (!enabled || !recovered || !connected || latest == null || !latest.usable(System.currentTimeMillis()))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A fresh public quote is required to start");
         }
@@ -101,7 +104,10 @@ public class QuoteSession {
             var result = enter ? ledger.enter(q) : ledger.exit(q, exit);
             position = result.position();
             message = result.message();
-            if (result.filled()) lastCommitUs = (System.nanoTime() - receiptNs) / 1000;
+            if (result.filled()) {
+                fills++;
+                lastCommitUs = (System.nanoTime() - receiptNs) / 1000;
+            }
         } catch (RuntimeException failure) {
             // A lost commit acknowledgement makes the outcome ambiguous. Recover from durable state first.
             recovered = false;
@@ -119,7 +125,7 @@ public class QuoteSession {
     }
 
     public record Status(boolean enabled, boolean armed, boolean openPosition, String feed, String message,
-        long received, long rejected, long evaluated, Long arrivalLagMs, Long ageMs, Double bid, Double ask, Double imbalance,
+        long received, long rejected, long evaluated, long fills, Long arrivalLagMs, Long ageMs, Double bid, Double ask, Double imbalance,
         Double p50Us, Double p99Us, Long lastCommitUs) {}
 
     public synchronized Status status() {
@@ -128,7 +134,7 @@ public class QuoteSession {
         Arrays.sort(sorted);
         boolean fresh = latest != null && latest.usable(now);
         String feed = !enabled ? "Disabled" : !recovered ? "Initializing ledger" : !connected ? "Disconnected" : fresh ? "Receiving" : "Waiting for fresh quotes";
-        return new Status(enabled, armed, position != null, feed, message, received, rejected, evaluated, latest == null ? null : lastArrivalLag,
+        return new Status(enabled, armed, position != null, feed, message, received, rejected, evaluated, fills, latest == null ? null : lastArrivalLag,
             latest == null ? null : Math.max(0L, now - latest.eventMs()), fresh ? latest.bid() : null,
             fresh ? latest.ask() : null, fresh ? latest.imbalance() : null,
             percentile(sorted, .5), percentile(sorted, .99), lastCommitUs == 0 ? null : lastCommitUs);

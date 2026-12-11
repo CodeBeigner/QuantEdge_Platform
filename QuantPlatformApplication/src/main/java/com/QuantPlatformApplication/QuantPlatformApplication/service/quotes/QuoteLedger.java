@@ -47,11 +47,11 @@ public class QuoteLedger {
         var config = policy.current();
         if (!"AUTONOMOUS".equals(config.getExecutionMode())) return new Result(null, "Workspace routing is alerts only", false);
         var history = trades.findByUserIdOrderByCreatedAtDesc(0L);
-        var state = AccountStateTracker.restore(history, startingBalance, startingPeak, LocalDate.now(ZoneOffset.UTC));
         if (history.stream().anyMatch(t -> STRATEGY.equals(t.getStrategyName()) &&
             (t.getClosedAt() == null || t.getClosedAt().isAfter(Instant.now().minusSeconds(30))))) {
             return new Result(recover(), "Position or cooldown active", false);
         }
+        var state = AccountStateTracker.restore(history, startingBalance, startingPeak, LocalDate.now(ZoneOffset.UTC));
         double entry = q.ask() * (1 + SLIPPAGE);
         var signal = TradeSignal.builder().symbol(BookQuote.SYMBOL).action(Action.BUY).entryPrice(entry)
             .stopLossPrice(entry * .99).takeProfitPrice(entry * 1.02).confidence(q.imbalance()).strategyName(STRATEGY)
@@ -77,6 +77,9 @@ public class QuoteLedger {
         trades.lockPaperEntryPermission();  // Pausing entries must still permit liquidation.
         var open = recover();
         if (open == null) return new Result(null, "Position already closed", false);
+        Object entryId = open.getExplanation().get("entry_quote_id");
+        if (entryId instanceof Number id && q.id() <= id.longValue())
+            return new Result(open, "Waiting for a quote after entry", false);
         double size = open.getPositionSize().doubleValue();
         if (!q.usable(System.currentTimeMillis()) || q.bidSize() < size) return new Result(open, "Waiting for executable bid", false);
         double exit = q.bid() * (1 - SLIPPAGE);
