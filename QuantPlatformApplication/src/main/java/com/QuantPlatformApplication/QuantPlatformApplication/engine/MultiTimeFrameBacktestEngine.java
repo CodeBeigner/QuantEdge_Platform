@@ -33,7 +33,7 @@ public class MultiTimeFrameBacktestEngine {
     private static final int MIN_CANDLES_BEFORE_EVAL = 960;
     private static final int MAX_WINDOW_SIZE = 960;
     private static final int EVAL_INTERVAL = 4; // evaluate every 4th candle (1 hour equivalent)
-    private static final int FUNDING_INTERVAL = 32; // every 32 candles = 8 hours of 15m
+    private static final long FUNDING_INTERVAL_SECONDS = 8 * 3600L;
 
     /**
      * Run backtest simulation.
@@ -53,6 +53,7 @@ public class MultiTimeFrameBacktestEngine {
         double grossProfit = 0;
         double grossLoss = 0;
         double dailyRealizedLoss = 0;
+        long tradingDay = Long.MIN_VALUE;
 
         List<Double> equityCurve = new ArrayList<>();
         List<Map<String, Object>> tradeLog = new ArrayList<>();
@@ -74,11 +75,30 @@ public class MultiTimeFrameBacktestEngine {
         for (int i = 0; i < candles15m.size(); i++) {
             Candle currentCandle = candles15m.get(i);
 
+            long epoch = currentCandle.timestamp().getEpochSecond();
+            long day = Math.floorDiv(epoch, 86400L);
+            if (day != tradingDay) {
+                dailyRealizedLoss = 0;
+                tradingDay = day;
+            }
+            boolean finalBar = i == candles15m.size() - 1;
+            // Funding settles at the bar open on positions carried across the boundary.
+            if (epoch % FUNDING_INTERVAL_SECONDS == 0) {
+                for (OpenPosition pos : openPositions.values()) {
+                    double payment = currentCandle.open() * pos.positionSize * config.getFundingRatePer8h()
+                        * (pos.isLong ? 1 : -1);
+                    pos.fundingPaid += payment;
+                    totalFundingPaid += payment;
+                    balance -= payment;
+                }
+            }
+
             // Check open positions for stop/TP hits on every candle
             List<String> positionsToClose = new ArrayList<>();
             for (Map.Entry<String, OpenPosition> entry : openPositions.entrySet()) {
                 OpenPosition pos = entry.getValue();
                 Double exitPrice = checkPositionExit(pos, currentCandle);
+                if (exitPrice == null && finalBar) exitPrice = currentCandle.close();
                 if (exitPrice != null) {
                     // Apply slippage on exit
                     double slippedExit = pos.isLong
@@ -97,8 +117,8 @@ public class MultiTimeFrameBacktestEngine {
                             config.getTakerFeePct(), config.isUseMakerOrders());
                     totalFees += exitFee;
 
-                    double netPnl = rawPnl - exitFee;
-                    balance += netPnl;
+                    balance += rawPnl - exitFee;
+                    double netPnl = rawPnl - exitFee - pos.entryFee - pos.fundingPaid;
 
                     if (netPnl > 0) {
                         grossProfit += netPnl;
@@ -120,6 +140,7 @@ public class MultiTimeFrameBacktestEngine {
                     trade.put("exitPrice", slippedExit);
                     trade.put("positionSize", pos.positionSize);
                     trade.put("pnl", netPnl);
+                    trade.put("fundingPaid", pos.fundingPaid);
                     trade.put("fees", pos.entryFee + exitFee);
                     tradeLog.add(trade);
 
@@ -142,16 +163,6 @@ public class MultiTimeFrameBacktestEngine {
                 }
             }
 
-            // Apply funding rate costs every FUNDING_INTERVAL candles (8 hours)
-            if (i > 0 && i % FUNDING_INTERVAL == 0 && !openPositions.isEmpty()) {
-                for (OpenPosition pos : openPositions.values()) {
-                    double notional = pos.entryPrice * pos.positionSize;
-                    double fundingCost = notional * config.getFundingRatePer8h();
-                    balance -= fundingCost;
-                    totalFundingPaid += fundingCost;
-                }
-            }
-
             // Update peak equity
             if (balance > peakEquity) {
                 peakEquity = balance;
@@ -161,6 +172,11 @@ public class MultiTimeFrameBacktestEngine {
             if (balance <= 0) {
                 log.warn("Backtest stopped: balance hit zero at candle {}", i);
                 balance = 0;
+                equityCurve.add(balance);
+                break;
+            }
+
+            if (finalBar) {
                 equityCurve.add(balance);
                 break;
             }
@@ -395,9 +411,8 @@ public class MultiTimeFrameBacktestEngine {
 
         if (stdDev == 0) return 0;
 
-        // Annualize: each point is ~1 hour apart, so ~24 points per day, 252 trading days
-        // For crypto (24/7): ~8760 hours per year, but we use 252*24 = 6048 for comparison
-        double annualizationFactor = Math.sqrt(6048);
+        // Equity is sampled hourly in a continuously traded market.
+        double annualizationFactor = Math.sqrt(365 * 24);
         return (meanReturn / stdDev) * annualizationFactor;
     }
 
@@ -413,6 +428,7 @@ public class MultiTimeFrameBacktestEngine {
         final double positionSize;
         final boolean isLong;
         final double entryFee;
+        double fundingPaid;
 
         OpenPosition(String symbol, String strategyName, double entryPrice,
                      double stopLoss, double takeProfit, double positionSize,

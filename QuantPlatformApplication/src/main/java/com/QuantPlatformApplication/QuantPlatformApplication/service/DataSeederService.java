@@ -1,5 +1,6 @@
 package com.QuantPlatformApplication.QuantPlatformApplication.service;
 
+import org.springframework.beans.factory.annotation.Value;
 import com.QuantPlatformApplication.QuantPlatformApplication.engine.model.ModelType;
 import com.QuantPlatformApplication.QuantPlatformApplication.model.entity.AgentRole;
 import com.QuantPlatformApplication.QuantPlatformApplication.model.entity.MarketDataEntity;
@@ -41,9 +42,12 @@ public class DataSeederService implements CommandLineRunner {
         this.agentRepo = agentRepo;
     }
 
+    @Value("${quantedge.demo-market-data.enabled:false}")
+    private boolean seedDemoMarketData;
+
     @Override
     public void run(String... args) {
-        seedMarketData();
+        if (seedDemoMarketData) seedMarketData();
         seedStrategies();
         seedAgents();
     }

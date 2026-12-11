@@ -248,7 +248,7 @@ function ChatDrawer({
             <button
               onClick={send}
               disabled={sendMut.isPending || !input.trim()}
-              className="px-3 py-2 bg-[var(--primary)] text-white hover:bg-[var(--primary)]/80 disabled:opacity-40 transition-colors cursor-pointer"
+              className="px-3 py-2 rounded-md bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary)]/80 disabled:opacity-40 transition-colors cursor-pointer"
             >
               <MaterialIcon name="send" size={16} />
             </button>
@@ -304,7 +304,7 @@ function PipelinePanel({
             <button
               onClick={() => mutation.mutate()}
               disabled={mutation.isPending}
-              className="px-4 py-2 bg-[var(--primary)] text-white text-sm font-medium hover:bg-[var(--primary)]/80 disabled:opacity-40 transition-colors cursor-pointer flex items-center gap-2"
+              className="px-4 py-2 rounded-md bg-[var(--primary)] text-[var(--on-primary)] text-sm font-medium hover:bg-[var(--primary)]/80 disabled:opacity-40 transition-colors cursor-pointer flex items-center gap-2"
             >
               {mutation.isPending && <Loader2 size={14} className="animate-spin" />}
               Run
@@ -430,7 +430,7 @@ function CreateAgentForm({ onClose }: { onClose: () => void }) {
       <button
         onClick={() => createMut.mutate()}
         disabled={!name || !strategyId || createMut.isPending}
-        className="w-full py-2.5 bg-gradient-to-r from-[var(--tertiary)] to-[var(--primary)] text-[var(--surface)] font-semibold text-sm hover:opacity-90 disabled:opacity-40 transition-opacity cursor-pointer flex items-center justify-center gap-2"
+        className="w-full py-2.5 rounded-md bg-[var(--primary)] text-[var(--surface)] font-semibold text-sm hover:opacity-90 disabled:opacity-40 transition-opacity cursor-pointer flex items-center justify-center gap-2"
       >
         {createMut.isPending && <Loader2 size={14} className="animate-spin" />}
         Create Agent
@@ -449,7 +449,7 @@ export default function AgentsPage() {
   const [chatAgent, setChatAgent] = useState<TradingAgent | null>(null);
   const [pipelineAgent, setPipelineAgent] = useState<TradingAgent | null>(null);
 
-  const { data: agents = [], isLoading } = useQuery<TradingAgent[]>({
+  const { data: agents = [], isLoading, isError, refetch } = useQuery<TradingAgent[]>({
     queryKey: ['agents'],
     queryFn: api.getAgents,
     refetchInterval: 10_000,
@@ -468,10 +468,10 @@ export default function AgentsPage() {
   return (
     <div className="space-y-6 max-w-[1600px] mx-auto">
       {/* Header */}
-      <PageHeader title="Agent Interface" subtitle="NEURAL_LINK // DIRECT COMMUNICATION">
+      <PageHeader title="Agent Interface" subtitle="Manage research agents, run workflows and review their responses.">
         <button
           onClick={() => setShowCreate(v => !v)}
-          className="flex items-center gap-2 px-4 py-2 bg-[var(--primary)] text-white text-sm font-medium hover:bg-[var(--primary)]/80 transition-colors cursor-pointer"
+          className="flex items-center gap-2 px-4 py-2 rounded-md bg-[var(--primary)] text-[var(--on-primary)] text-sm font-medium hover:bg-[var(--primary)]/80 transition-colors cursor-pointer"
         >
           <MaterialIcon name="add" size={16} /> New Agent
         </button>
@@ -479,21 +479,24 @@ export default function AgentsPage() {
 
       {showCreate && <CreateAgentForm onClose={() => setShowCreate(false)} />}
 
+      {(startMut.isError || stopMut.isError) && <p role="alert">Agent state could not be changed.</p>}
       {/* Agent grid */}
       {isLoading ? (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-4">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="h-64 skeleton" />
           ))}
         </div>
+      ) : isError ? (
+        <p role="alert">Agent list could not be loaded. <button onClick={() => refetch()}>Retry</button></p>
       ) : agents.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 text-[var(--outline)]">
+        <div className="desk-panel flex flex-col items-center justify-center px-4 py-16 text-center text-[var(--outline)]">
           <MaterialIcon name="smart_toy" size={48} className="mb-3 opacity-40" />
           <p className="text-lg">No agents yet</p>
           <p className="text-sm mt-1">Create your first trading agent to get started</p>
         </div>
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-4">
           {agents.map(agent => (
             <AgentCard
               key={agent.id}

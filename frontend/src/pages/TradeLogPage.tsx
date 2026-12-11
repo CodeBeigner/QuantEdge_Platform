@@ -53,8 +53,9 @@ function riskRewardStr(log: TradeLog): string {
 }
 
 function pnlDisplay(log: TradeLog): { text: string; color: string } {
-  if (!log.outcome) return { text: 'Open', color: 'var(--on-surface-variant)' }
+  if (!log.outcome) return { text: log.status === 'OPEN' ? 'Open' : '—', color: 'var(--on-surface-variant)' }
   const pnl = log.outcome.pnl
+  if (!Number.isFinite(pnl)) return { text: '—', color: 'var(--outline)' }
   const sign = pnl >= 0 ? '+' : ''
   return {
     text: `${sign}$${pnl.toFixed(2)}`,
@@ -65,6 +66,7 @@ function pnlDisplay(log: TradeLog): { text: string; color: string } {
 function rMultipleDisplay(log: TradeLog): string {
   if (!log.outcome) return '\u2014'
   const r = log.outcome.rMultiple
+  if (!Number.isFinite(r)) return '—'
   const sign = r >= 0 ? '+' : ''
   return `${sign}${r.toFixed(2)}R`
 }
@@ -87,7 +89,7 @@ export default function TradeLogPage() {
   const [searchText, setSearchText] = useState('')
   const [expandedTradeId, setExpandedTradeId] = useState<string | null>(null)
 
-  const { data: tradeLogs = [] } = useQuery<TradeLog[]>({
+  const { data: tradeLogs = [], isLoading, isError, refetch } = useQuery<TradeLog[]>({
     queryKey: ['tradeLogs'],
     queryFn: () => api.getTradeLogs(),
     refetchInterval: 30_000,
@@ -118,20 +120,24 @@ export default function TradeLogPage() {
 
   const summary = useMemo(() => {
     const total = filteredTrades.length
-    const closedWithOutcome = filteredTrades.filter((t) => t.outcome)
-    const wins = closedWithOutcome.filter((t) => t.outcome?.result === 'WIN').length
+    const closedWithOutcome = filteredTrades.filter((t) => t.status === 'CLOSED' && Number.isFinite(t.outcome?.pnl))
+    const wins = closedWithOutcome.filter((t) => (t.outcome?.pnl ?? 0) > 0).length
     const winRate = closedWithOutcome.length > 0
       ? ((wins / closedWithOutcome.length) * 100).toFixed(1)
-      : '0.0'
+      : null
     const totalPnl = closedWithOutcome.reduce((sum, t) => sum + (t.outcome?.pnl ?? 0), 0)
     return { total, winRate, totalPnl }
   }, [filteredTrades])
+
+  if (isLoading) return <p role="status">Loading trade log…</p>
+  if (isError) return <p role="alert">Trade log could not be loaded. <button onClick={() => refetch()}>Retry</button></p>
 
   /* ─── Toggle button style helper ─── */
 
   function toggleBtnStyle(active: boolean): React.CSSProperties {
     return {
-      padding: '6px 16px',
+      padding: '7px 13px',
+      borderRadius: 6,
       fontSize: 12,
       fontFamily: 'var(--font-mono)',
       fontWeight: 600,
@@ -149,7 +155,7 @@ export default function TradeLogPage() {
   return (
     <div style={{ color: 'var(--on-surface)' }}>
       <div style={{ maxWidth: 1200, margin: '0 auto' }}>
-        <PageHeader title="Trade Log" subtitle="LEARN WHILE EARNING" />
+        <PageHeader title="Trade Log" subtitle="Paper positions and realized outcomes" />
 
         {/* ── Filter Bar ── */}
         <div
@@ -177,6 +183,7 @@ export default function TradeLogPage() {
             ]).map(({ key, label }) => (
               <button
                 key={key}
+                aria-pressed={outcomeFilter === key}
                 type="button"
                 onClick={() => setOutcomeFilter(key)}
                 style={toggleBtnStyle(outcomeFilter === key)}
@@ -188,6 +195,7 @@ export default function TradeLogPage() {
 
           {/* Strategy dropdown */}
           <select
+            aria-label="Filter trades by strategy"
             value={strategyFilter}
             onChange={(e) => setStrategyFilter(e.target.value)}
             style={{
@@ -255,7 +263,7 @@ export default function TradeLogPage() {
         >
           <span>{summary.total} trade{summary.total !== 1 ? 's' : ''}</span>
           <span style={{ color: 'var(--outline)' }}>|</span>
-          <span>{summary.winRate}% win rate</span>
+          <span>{summary.winRate == null ? 'Win rate unavailable' : summary.winRate + '% win rate'}</span>
           <span style={{ color: 'var(--outline)' }}>|</span>
           <span
             style={{
@@ -279,7 +287,7 @@ export default function TradeLogPage() {
               padding: '80px 24px',
               border: '1px dashed var(--outline-variant)',
               borderRadius: 8,
-              background: 'rgba(26,34,52,0.3)',
+              background: 'var(--surface-container-low)',
               textAlign: 'center',
             }}
           >
@@ -408,6 +416,11 @@ function TradeCard({
     >
       {/* ── Collapsed Header Row ── */}
       <div
+        role="button"
+        tabIndex={0}
+        aria-expanded={isExpanded}
+        aria-label={`Trade ${log.tradeId}`}
+        onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onToggle(); } }}
         onClick={onToggle}
         style={{
           display: 'flex',
@@ -441,6 +454,7 @@ function TradeCard({
             color: 'var(--outline)',
             flexShrink: 0,
             minWidth: 80,
+            maxWidth: '100%', overflowWrap: 'anywhere',
           }}
         >
           {log.tradeId}
@@ -550,16 +564,10 @@ function TradeCard({
       </div>
 
       {/* ── Expanded Content ── */}
-      <div
-        style={{
-          maxHeight: isExpanded ? 1200 : 0,
-          overflow: 'hidden',
-          transition: 'max-height 300ms ease-out',
-        }}
-      >
+      <div hidden={!isExpanded}>
         <div
           style={{
-            padding: '0 16px 16px 40px',
+            padding: '0 16px 16px clamp(16px, 3vw, 40px)',
             borderTop: '1px solid var(--outline-variant)',
           }}
         >
@@ -567,7 +575,7 @@ function TradeCard({
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))',
               gap: 10,
               marginTop: 14,
             }}
@@ -610,7 +618,7 @@ function TradeCard({
               style={{
                 marginTop: 16,
                 padding: '12px 14px',
-                background: 'rgba(10,15,28,0.5)',
+                background: 'var(--surface-container-lowest)',
                 borderRadius: 6,
                 border: '1px solid var(--outline-variant)',
               }}
@@ -637,16 +645,16 @@ function TradeCard({
               >
                 <OutcomeStat
                   label="Exit Price"
-                  value={`$${log.outcome.exitPrice.toFixed(2)}`}
+                  value={Number.isFinite(log.outcome.exitPrice) ? `$${log.outcome.exitPrice.toFixed(2)}` : '—'}
                 />
                 <OutcomeStat
                   label="Final P&L"
-                  value={`${log.outcome.pnl >= 0 ? '+' : ''}$${log.outcome.pnl.toFixed(2)}`}
+                  value={pnlDisplay(log).text}
                   color={log.outcome.pnl >= 0 ? '#00e479' : '#ffb4ab'}
                 />
                 <OutcomeStat
                   label="R-Multiple"
-                  value={`${log.outcome.rMultiple >= 0 ? '+' : ''}${log.outcome.rMultiple.toFixed(2)}R`}
+                  value={rMultipleDisplay(log)}
                   color={log.outcome.rMultiple >= 0 ? '#00e479' : '#ffb4ab'}
                 />
                 <OutcomeStat label="R:R" value={riskRewardStr(log)} />

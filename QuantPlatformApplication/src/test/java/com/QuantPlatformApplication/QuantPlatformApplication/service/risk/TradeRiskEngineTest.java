@@ -240,4 +240,10 @@ class TradeRiskEngineTest {
         assertFalse(result.isApproved());
         assertTrue(result.getRejectionReasons().stream().anyMatch(r -> r.toLowerCase().contains("stop")));
     }
+    @Test void rejectNonFinitePricesAndAccountInputs() {
+        for (double value : new double[]{Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY}) {
+            assertFalse(engine.evaluate(validLongRequest().entryPrice(value).build(), 500, 500, 0, 0, Set.of(), defaultParams).isApproved());
+            assertFalse(engine.evaluate(validLongRequest().build(), 500, 500, value, 0, Set.of(), defaultParams).isApproved());
+        }
+    }
 }

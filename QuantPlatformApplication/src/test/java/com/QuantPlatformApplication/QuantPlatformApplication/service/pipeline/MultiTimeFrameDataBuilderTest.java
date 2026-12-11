@@ -63,4 +63,20 @@ class MultiTimeFrameDataBuilderTest {
 
         assertThat(data.getCurrentPrice()).isEqualTo(42000.5);
     }
+    @Test
+    void currentEvaluationRequiresRecentConsecutiveCompletedBars() {
+        Instant cutoff = Instant.parse("2026-01-01T12:01:00Z");
+        long boundary = Instant.parse("2026-01-01T12:00:00Z").getEpochSecond();
+        var rows = new java.util.ArrayList<Candle>();
+        for (int i = 50; i >= -1; i--) rows.add(bar(boundary - 900L * i, 100));
+        assertThat(MultiTimeFrameDataBuilder.freshBars(rows, TimeFrame.M15, cutoff)).hasSize(50)
+                .endsWith(rows.get(49));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+            MultiTimeFrameDataBuilder.freshBars(rows.subList(0,49), TimeFrame.M15, cutoff))
+                .isInstanceOf(IllegalStateException.class);
+        rows.remove(25);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+            MultiTimeFrameDataBuilder.freshBars(rows, TimeFrame.M15, cutoff))
+                .isInstanceOf(IllegalStateException.class);
+    }
 }

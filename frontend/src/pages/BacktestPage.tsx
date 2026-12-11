@@ -35,7 +35,7 @@ function fmtNum(n: number, decimals = 2) {
 /* ── strategy colors ─────────────────────────────────────────────── */
 
 const STRATEGY_META: Record<string, { label: string; color: string }> = {
-  trend_continuation: { label: 'Trend Continuation', color: '#00e479' },
+  trend_continuation: { label: 'Trend Continuation', color: '#8bd7b2' },
   mean_reversion: { label: 'Mean Reversion', color: '#3b82f6' },
   funding_sentiment: { label: 'Funding Sentiment', color: '#f59e0b' },
 }
@@ -54,11 +54,12 @@ const inputStyle: React.CSSProperties = {
   padding: '8px 12px',
   fontFamily: 'var(--font-mono, monospace)',
   fontSize: 13,
-  outline: 'none',
+  borderRadius: 6,
   width: '100%',
 }
 
 const cardBg: React.CSSProperties = {
+  borderRadius: 10,
   background: 'var(--surface-container-low)',
   border: '1px solid var(--outline-variant)',
 }
@@ -76,6 +77,10 @@ export function BacktestPage() {
   const [slippageBps, setSlippageBps] = useState(10)
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
+
+  const today = new Date().toISOString().slice(0, 10)
+  const invalid = initialCapital <= 0 || slippageBps < 0 || slippageBps >= 10000 ||
+    (endDate && endDate > today) || (startDate && startDate > (endDate || today))
 
   /* ── result state ──────────────────────────────────────────────── */
   const [result, setResult] = useState<MultiTFBacktestResult | null>(null)
@@ -95,14 +100,15 @@ export function BacktestPage() {
   /* ── mutation ──────────────────────────────────────────────────── */
   const mutation = useMutation({
     mutationFn: () =>
-      api.runMultiTFBacktest({ symbol, initialCapital, slippageBps, startDate, endDate }),
+      api.runMultiTFBacktest({ symbol, initialCapital, slippageBps, startDate: startDate || undefined, endDate: endDate || undefined }),
+    onMutate: () => { setResult(null); setExpandedRows(new Set()); },
     onSuccess: data => {
       if (!data || (typeof data === 'object' && Object.keys(data).length === 0)) {
         addNotification({
           type: 'info',
           title: 'Backtest Engine Ready',
           message:
-            'Connect to Delta Exchange to load historical data.',
+            'No results were returned for the selected period.',
         })
         setResult(null)
         return
@@ -135,14 +141,14 @@ export function BacktestPage() {
         {
           label: 'Return %',
           value: fmtPct(result.totalReturnPct),
-          color: result.totalReturnPct >= 0 ? '#00e479' : '#ffb4ab',
+          color: result.totalReturnPct >= 0 ? '#8bd7b2' : '#ffb4ab',
         },
         { label: 'Sharpe Ratio', value: fmtNum(result.sharpeRatio), color: '#60a5fa' },
         { label: 'Max Drawdown %', value: fmtPct(-Math.abs(result.maxDrawdownPct)), color: '#ffb4ab' },
         {
           label: 'Win Rate %',
-          value: `${fmtNum(result.winRate * 100)}%`,
-          color: '#00e479',
+          value: `${fmtNum(result.winRate)}%`,
+          color: '#8bd7b2',
         },
         { label: 'Profit Factor', value: fmtNum(result.profitFactor), color: '#c4b5fd' },
         { label: 'Total Trades', value: String(result.totalTrades), color: '#e2e8f0' },
@@ -160,7 +166,7 @@ export function BacktestPage() {
       <div style={{ maxWidth: 1200, margin: '0 auto' }}>
         <PageHeader
           title="Backtest"
-          subtitle="MULTI-TIMEFRAME ENGINE // 3-STRATEGY SIMULATION"
+          subtitle="Compare three strategies across timeframes using your chosen costs and dates."
         />
 
         {/* ── Config Bar ─────────────────────────────────────── */}
@@ -213,8 +219,8 @@ export function BacktestPage() {
               </span>
               <input
                 type="number"
-                min={0}
-                step={100}
+                min={0.01}
+                step="any"
                 value={initialCapital}
                 onChange={e => setInitialCapital(Number(e.target.value))}
                 style={inputStyle}
@@ -267,11 +273,12 @@ export function BacktestPage() {
           <div style={{ marginTop: 20, display: 'flex', alignItems: 'center', gap: 12 }}>
             <button
               type="button"
-              disabled={mutation.isPending}
+              disabled={mutation.isPending || Boolean(invalid)}
               onClick={() => mutation.mutate()}
               style={{
-                background: 'linear-gradient(135deg, #00e479, #3b82f6)',
-                color: '#0a0a0f',
+                background: 'var(--primary)',
+                borderRadius: 7,
+                color: 'var(--on-primary)',
                 border: 'none',
                 padding: '10px 28px',
                 fontWeight: 600,
@@ -309,6 +316,7 @@ export function BacktestPage() {
             )}
           </div>
 
+          {invalid && <p role="alert">Check capital, slippage and the order of the UTC dates.</p>}
           {mutation.isError && (
             <p style={{ marginTop: 12, fontSize: 13, color: 'var(--error)' }}>
               {(mutation.error as Error)?.message}
@@ -337,7 +345,7 @@ export function BacktestPage() {
             >
               Configure your backtest parameters and hit Run. The
               multi-timeframe engine will simulate all 3 strategies with
-              realistic fees, slippage, and funding costs.
+              modeled fees, slippage and a fixed funding assumption.
             </p>
           </div>
         )}
@@ -356,7 +364,7 @@ export function BacktestPage() {
               style={{
                 width: 32,
                 height: 32,
-                color: '#00e479',
+                color: '#8bd7b2',
                 margin: '0 auto 16px',
                 animation: 'spin 1s linear infinite',
               }}
@@ -375,7 +383,7 @@ export function BacktestPage() {
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))',
                   gap: 12,
                 }}
               >
@@ -526,7 +534,7 @@ export function BacktestPage() {
                 <div
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))',
                     gap: 16,
                   }}
                 >
@@ -576,7 +584,7 @@ export function BacktestPage() {
                                 color: 'var(--on-surface)',
                               }}
                             >
-                              {fmtNum(winRate * 100)}%
+                              {fmtNum(winRate)}%
                             </p>
                           </div>
                           <div>
@@ -593,7 +601,7 @@ export function BacktestPage() {
                               style={{
                                 fontFamily: 'var(--font-mono, monospace)',
                                 fontSize: 14,
-                                color: winRate >= 0.5 ? '#00e479' : '#ffb4ab',
+                                color: winRate >= 0.5 ? '#8bd7b2' : '#ffb4ab',
                                 marginTop: 2,
                               }}
                             >
@@ -700,7 +708,7 @@ export function BacktestPage() {
                                 padding: '10px 12px',
                                 color:
                                   side.toUpperCase() === 'BUY'
-                                    ? '#00e479'
+                                    ? '#8bd7b2'
                                     : '#ffb4ab',
                                 fontWeight: 600,
                               }}
@@ -716,7 +724,7 @@ export function BacktestPage() {
                             <td
                               style={{
                                 padding: '10px 12px',
-                                color: pnl >= 0 ? '#00e479' : '#ffb4ab',
+                                color: pnl >= 0 ? '#8bd7b2' : '#ffb4ab',
                                 fontWeight: 600,
                               }}
                             >

@@ -110,13 +110,13 @@ export function StrategiesPage() {
 
   // Fetch risk config (execution mode, etc.)
   const { data: riskConfig } = useQuery<RiskConfig>({
-    queryKey: ['riskConfig'],
+    queryKey: ['risk-config'],
     queryFn: () => api.getRiskConfig(),
     refetchInterval: 10_000,
   })
 
   // Fetch trade logs (signals)
-  const { data: tradeLogs = [] } = useQuery<TradeLog[]>({
+  const { data: tradeLogs = [], isError: logsFailed, isLoading: logsLoading, refetch: reloadLogs } = useQuery<TradeLog[]>({
     queryKey: ['tradeLogs'],
     queryFn: () => api.getTradeLogs(),
     refetchInterval: 10_000,
@@ -127,7 +127,7 @@ export function StrategiesPage() {
     mutationFn: (mode: RiskConfig['executionMode']) =>
       api.updateRiskConfig({ executionMode: mode }),
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['riskConfig'] })
+      queryClient.invalidateQueries({ queryKey: ['risk-config'] })
       toast.success(`Execution mode set to ${data.executionMode.replace('_', ' ')}`)
     },
     onError: (err: Error) => {
@@ -135,14 +135,14 @@ export function StrategiesPage() {
     },
   })
 
-  const currentMode = riskConfig?.executionMode ?? 'HUMAN_IN_LOOP'
+  const currentMode = riskConfig?.executionMode
 
   // Filter signals
   const filteredLogs = tradeLogs.filter((log) => {
     if (strategyFilter !== 'All' && strategyFilterKey(log.strategyName) !== strategyFilter) return false
     if (statusFilter === 'Executed' && log.status !== 'CLOSED') return false
     if (statusFilter === 'Rejected' && log.status !== 'CANCELLED') return false
-    if (statusFilter === 'Expired' && log.status !== 'PENDING') return false
+    if (statusFilter === 'Pending' && log.status !== 'PENDING') return false
     return true
   })
 
@@ -152,7 +152,7 @@ export function StrategiesPage() {
     const closedLogs = logs.filter((l) => l.status === 'CLOSED' && l.outcome)
     const wins = closedLogs.filter((l) => l.outcome?.result === 'WIN').length
     const winRate = closedLogs.length > 0 ? ((wins / closedLogs.length) * 100).toFixed(0) + '%' : '\u2014'
-    const lastSignal = logs.length > 0 ? formatTime(logs[logs.length - 1].createdAt) : 'None'
+    const lastSignal = logs.length > 0 ? formatTime(logs[0].createdAt) : 'None'
     const avgConfidence = logs.length > 0
       ? logs.reduce((sum, l) => sum + (l.confidence ?? 0), 0) / logs.length
       : 0
@@ -163,21 +163,22 @@ export function StrategiesPage() {
     <div style={{ color: 'var(--on-surface)' }}>
       <div style={{ maxWidth: 1200, margin: '0 auto' }}>
         {/* ── Top Bar ── */}
-        <PageHeader title="Strategies" subtitle="MULTI-TIMEFRAME // SIGNAL GENERATION">
+        <PageHeader title="Strategies" subtitle="Monitor signals, review trade history and choose how paper entries are routed.">
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             {/* Execution mode toggle */}
             <div style={{ display: 'flex', borderRadius: 6, overflow: 'hidden', border: '1px solid var(--outline-variant)' }}>
               {(['AUTONOMOUS', 'HUMAN_IN_LOOP'] as const).map((mode) => {
                 const active = currentMode === mode
-                const label = mode === 'HUMAN_IN_LOOP' ? 'HUMAN IN LOOP' : 'AUTONOMOUS'
+                const label = mode === 'HUMAN_IN_LOOP' ? 'Alerts only' : 'Automatic paper fills'
                 return (
                   <button
                     key={mode}
+                    aria-pressed={active}
                     type="button"
                     onClick={() => {
                       if (!active) modeMutation.mutate(mode)
                     }}
-                    disabled={modeMutation.isPending}
+                    disabled={modeMutation.isPending || !currentMode || active}
                     style={{
                       padding: '6px 14px',
                       fontSize: 11,
@@ -207,21 +208,22 @@ export function StrategiesPage() {
                   borderRadius: '50%',
                   background: riskConfig ? '#00e479' : '#fbbf24',
                   display: 'inline-block',
-                  boxShadow: riskConfig ? '0 0 6px rgba(0,228,121,0.5)' : '0 0 6px rgba(251,191,36,0.5)',
                 }}
               />
               {riskConfig
-                ? `Running since ${formatTime(riskConfig.updatedAt)}`
-                : 'Paused'}
+                ? `Paper routing: ${riskConfig.executionMode === 'AUTONOMOUS' ? 'automatic fills' : 'alerts only'}`
+                : 'Mode unavailable'}
             </div>
           </div>
         </PageHeader>
 
+        {logsFailed && <p role="alert">Strategy history could not be loaded. <button onClick={() => reloadLogs()}>Retry</button></p>}
+        {logsLoading && <p role="status">Loading strategy history…</p>}
         {/* ── Strategy Cards Grid ── */}
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))',
             gap: 16,
             marginBottom: 32,
           }}
@@ -233,7 +235,7 @@ export function StrategiesPage() {
               <div
                 key={card.id}
                 style={{
-                  background: '#1a2235',
+                  background: 'var(--surface-container-low)',
                   borderRadius: 8,
                   borderTop: `3px solid ${card.borderColor}`,
                   padding: 16,
@@ -282,7 +284,7 @@ export function StrategiesPage() {
                       Signals
                     </div>
                     <div style={{ fontSize: 16, fontFamily: 'var(--font-display)', fontWeight: 700, color: 'var(--on-surface)' }}>
-                      {stats.signals}
+                      {logsFailed || logsLoading ? '—' : stats.signals}
                     </div>
                   </div>
                   <div>
@@ -298,7 +300,7 @@ export function StrategiesPage() {
                       Last Signal
                     </div>
                     <div style={{ fontSize: 12, fontFamily: 'var(--font-mono)', fontWeight: 500, color: 'var(--on-surface-variant)', marginTop: 2 }}>
-                      {stats.lastSignal}
+                      {logsFailed || logsLoading ? '—' : stats.lastSignal}
                     </div>
                   </div>
                 </div>
@@ -310,7 +312,7 @@ export function StrategiesPage() {
                       Confidence
                     </span>
                     <span style={{ fontSize: 11, fontFamily: 'var(--font-mono)', color: 'var(--on-surface-variant)' }}>
-                      {stats.avgConfidence > 0 ? `${(stats.avgConfidence * 100).toFixed(0)}%` : '0%'}
+                      {stats.signals > 0 && !logsFailed ? `${(stats.avgConfidence * 100).toFixed(0)}%` : '—'}
                     </span>
                   </div>
                   <div
@@ -381,7 +383,7 @@ export function StrategiesPage() {
                 <option value="All">All Status</option>
                 <option value="Executed">Executed</option>
                 <option value="Rejected">Rejected</option>
-                <option value="Expired">Expired</option>
+                <option value="Pending">Pending</option>
               </select>
             </div>
           </div>
@@ -397,7 +399,7 @@ export function StrategiesPage() {
               }}
             >
               <p style={{ fontSize: 13, color: 'var(--outline)', fontFamily: 'var(--font-mono)', lineHeight: 1.6 }}>
-                No signals yet. Signals will appear here once the strategies are running on Delta Exchange.
+                {logsFailed ? 'Paper history unavailable.' : logsLoading ? 'Loading…' : 'No paper trades match these filters.'}
               </p>
             </div>
           ) : (

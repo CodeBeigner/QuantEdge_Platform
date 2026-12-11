@@ -1,408 +1,154 @@
-import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
-import { api } from '@/services/api';
+import { useEffect, useState } from 'react';
+import type snapshot from '../../public/research/qualification.json';
+import { ArrowDownToLine, Check, CircleX, Clock3, Database, ShieldCheck } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { Play, FlaskConical, Zap, TrendingUp, Activity, BarChart3 } from 'lucide-react';
-import type { TradingAgentResponse, MultiTFBacktestResult } from '@/types';
+import './qualification.css';
 
-function fmtUsd(n: number | null | undefined) {
-  if (n == null || isNaN(n)) return '\u2014';
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(n);
+type Report = typeof snapshot;
+const pct = (n: number) => new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 2 }).format(n);
+const ratio = (n: number | null) => n == null ? 'Undefined' : n.toFixed(2);
+
+function usable(report: Report) {
+  const metric = (row: Report['holding']) => row && [row.net_return, row.cagr, row.max_drawdown].every(Number.isFinite)
+    && (row.calmar === null || Number.isFinite(row.calmar));
+  return report && typeof report.strategy === 'string' && typeof report.qualified === 'boolean'
+    && metric(report.candidate) && Number.isFinite(report.candidate.fills) && metric(report.holding)
+    && Array.isArray(report.neighbors) && report.neighbors.length === 2
+    && report.neighbors.every(n => metric(n) && Number.isFinite(n.days))
+    && Array.isArray(report.folds) && report.folds.length === 4
+    && report.folds.every((f, i) => f?.year === 2022 + i && Number.isFinite(f.net_return)
+      && Number.isFinite(f.holding_return) && f.regimes && typeof f.regimes === 'object')
+    && Number.isFinite(report.stress?.worst_drawdown)
+    && ['walk_forward', 'monte_carlo', 'calmar', 'stability'].every(k => typeof report.gates?.[k as keyof Report['gates']] === 'boolean');
 }
 
-function fmtPct(n: number | null | undefined) {
-  if (n == null || isNaN(n)) return '\u2014';
-  return `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`;
+const annualSeries = [
+  { key: 'net_return', label: 'Strategy' },
+  { key: 'holding_return', label: 'Buy and hold' },
+] as const;
+
+function AnnualReturns({ folds }: { folds: Report['folds'] }) {
+  const [series, setSeries] = useState<'both' | 'net_return' | 'holding_return'>('both');
+  const visible = annualSeries.filter(item => series === 'both' || item.key === series);
+  const values = folds.flatMap(row => annualSeries.map(item => row[item.key]));
+  const step = Math.max(.25, Math.ceil(Math.max(...values.map(Math.abs)) * 2) / 4);
+  const high = Math.max(step, Math.ceil(Math.max(...values) / step) * step);
+  const low = Math.min(-step, Math.floor(Math.min(...values) / step) * step);
+  const y = (value: number) => (high - value) * 100 / (high - low);
+  const ticks = Array.from({ length: Math.round((high-low)/step) + 1 }, (_, i) => high - step*i);
+  return <section className="desk-panel annual-panel" aria-labelledby="annual-heading">
+    <div className="panel-heading"><div><h2 id="annual-heading">Annual net returns</h2><p>Out-of-sample performance by year</p></div>
+      <select aria-label="Return series" value={series} onChange={e => setSeries(e.target.value as typeof series)}>
+        <option value="both">Compare both</option>{annualSeries.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
+      </select>
+    </div>
+    <div className="returns-legend">{visible.map(item => <span key={item.key}><i className={item.key}/>{item.label}</span>)}</div>
+    <div className="bar-chart" role="group" aria-label="Annual returns">
+      {ticks.map(tick => <div key={tick} className={'chart-rule ' + (tick === 0 ? 'zero' : '')} style={{top:y(tick)+'%'}}><span>{pct(tick)}</span></div>)}
+      <div className="chart-years">{folds.map(row => <div key={row.year} className="chart-year" tabIndex={0}
+        aria-label={row.year + ', ' + visible.map(item => item.label + ' ' + pct(row[item.key])).join(', ')}>
+        {visible.map(item => <div className="bar-slot" key={item.key}><i className={'data-bar '+item.key}
+          style={{top:y(Math.max(0,row[item.key]))+'%', height: Math.abs(row[item.key])*100/(high-low)+'%'}}/></div>)}
+        <span className="chart-year-label">{row.year}</span>
+        <span className="bar-tooltip" aria-hidden="true"><strong>{row.year}</strong>{visible.map(item => <span key={item.key}>{item.label} <b>{pct(row[item.key])}</b></span>)}</span>
+      </div>)}</div>
+    </div>
+  </section>;
 }
 
-function Skeleton({ height = 20, style }: { height?: number | string; style?: React.CSSProperties }) {
-  return <div className="skeleton" style={{ width: '100%', height, borderRadius: 4, ...style }} />;
+export function QualificationReport({ report }: { report: Report }) {
+  const { candidate, holding, stress, gates } = report;
+  const passed = Object.values(gates).filter(value => value === true).length;
+  const ready = report.qualified && passed === 4;
+  const positive = report.folds.filter(f => f.net_return > 0).length;
+  const comparisons = [
+    { label: '60-day candidate', row: candidate },
+    { label: 'Buy and hold', row: holding },
+    ...report.neighbors.map(row => ({ label: row.days + '-day neighbor', row })),
+  ];
+  const checks = [
+    { name: 'Walk-forward', pass: gates.walk_forward, detail: positive + '/4 profitable years. Requires at least three and 30 decision days in each regime.' },
+    { name: 'Monte Carlo', pass: gates.monte_carlo, detail: pct(stress.worst_drawdown) + ' worst drawdown across 2,000 one-year paths. Limit 35%.' },
+    { name: 'Calmar', pass: gates.calmar, detail: ratio(candidate.calmar) + ' against ' + ratio(holding.calmar) + ' for holding. Requires at least 1.00 and a higher ratio than holding.' },
+    { name: 'Parameter stability', pass: gates.stability, detail: 'Both neighboring windows must clear the same Calmar hurdle.' },
+  ];
+  return <div className="qualification">
+    <PageHeader title="Strategy qualification" subtitle={report.strategy}>
+      <a className="desk-button" href="/research/qualification.json" download><ArrowDownToLine size={16}/>Download evidence</a>
+    </PageHeader>
+    <div className="study-meta"><span><Database size={14}/>Binance USD-M</span><span><Clock3 size={14}/>Jan 2022 – Dec 2025</span><PaperAutomationStatus/></div>
+    <div className="report-metrics">
+      {[{name:'After-cost return',value:pct(candidate.net_return),note:'60-day candidate',tone:candidate.net_return < 0 ? 'loss' : 'gain'},
+        {name:'Buy and hold',value:pct(holding.net_return),note:'Same market and costs',tone:holding.net_return < 0 ? 'loss' : 'gain'},
+        {name:'Maximum drawdown',value:pct(candidate.max_drawdown),note:'Peak to trough',tone:''},
+        {name:'Simulated fills',value:candidate.fills,note:'Across four test years',tone:''}].map(m =>
+        <div key={m.name}><span>{m.name}</span><b className={m.tone}>{m.value}</b><small>{m.note}</small></div>)}
+    </div>
+    <div className="study-panels"><AnnualReturns folds={report.folds}/>
+      <section className="desk-panel gate-panel">
+        <div className="panel-heading"><div><h2>Qualification gates</h2><p>{passed} of 4 gates passed</p></div><ShieldCheck size={20}/></div>
+        <ul className="study-gates">{checks.map(c => <li key={c.name}><details>
+          <summary><span>{c.name}</span><b className={'chip '+(c.pass?'gain':'loss')}>{c.pass ? <Check/> : <CircleX/>}{c.pass ? 'Passed' : 'Failed'}</b></summary>
+          <p>{c.detail}</p>
+        </details></li>)}</ul>
+        <strong className={'study-verdict '+(ready?'gain':'loss')}>{ready ? 'Ready for paper evaluation' : 'Failed qualification'}</strong>
+      </section>
+    </div>
+    <section className="desk-panel"><div className="panel-heading"><h2>Strategy and benchmark</h2></div>
+    <div className="scroll-table"><table><thead><tr><th>Strategy</th><th>Net return</th><th>Annualized</th><th>Drawdown</th><th>Calmar</th></tr></thead>
+      <tbody>{comparisons.map(({ label, row }) => <tr key={label}><th>{label}</th><td className={row.net_return < 0 ? 'loss':'gain'}>{pct(row.net_return)}</td><td>{pct(row.cagr)}</td><td>{pct(row.max_drawdown)}</td><td>{ratio(row.calmar)}</td></tr>)}</tbody></table></div></section>
+    <section className="desk-panel"><div className="panel-heading"><h2>Walk-forward results</h2></div>
+    <div className="scroll-table"><table><thead><tr><th>Test year</th><th>Candidate</th><th>Holding</th><th>Bear days</th><th>Sideways days</th><th>Bull days</th></tr></thead>
+      <tbody>{report.folds.map(f => <tr key={f.year}><th>{f.year}</th><td>{pct(f.net_return)}</td><td>{pct(f.holding_return)}</td><td>{f.regimes.bear ?? 0}</td><td>{f.regimes.sideways ?? 0}</td><td>{f.regimes.bull ?? 0}</td></tr>)}</tbody></table></div>
+    <p className="panel-note">Each year uses a regime model fitted on the preceding year. The candidate can hold a long position or cash.
+      Both portfolios pay 5 basis points in fees and 5 in slippage per side, plus historical funding on open positions.</p></section>
+  </div>;
 }
 
-const AGENT_COLORS: Record<string, string> = {
-  'Alpha Seeker': '#00e479',
-  'Risk Sentinel': '#ef4444',
-  'Market Scout': '#3b82f6',
-};
+function PaperAutomationStatus() {
+  const [status, setStatus] = useState('Status unavailable');
+  useEffect(() => {
+    const controller = new AbortController();
+    async function update() {
+      try {
+        const response = await fetch('/api/v1/paper/automation', { signal: controller.signal, cache: 'no-store' });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (typeof data.schedulerEnabled !== 'boolean' || typeof data.entriesAllowed !== 'boolean') throw new Error();
+        if (!data.schedulerEnabled) setStatus('Scheduler off');
+        else if (!data.entriesAllowed) setStatus('New entries paused');
+        else if (data.executionMode === 'AUTONOMOUS') setStatus('Experimental entries enabled');
+        else if (data.executionMode === 'HUMAN_IN_LOOP') setStatus('Alerts only');
+        else setStatus('Routing mode unavailable');
+      } catch {
+        if (!controller.signal.aborted) setStatus('Status unavailable');
+      }
+    }
+    void update();
+    const timer = window.setInterval(update, 30_000);
+    return () => { controller.abort(); window.clearInterval(timer); };
+  }, []);
+  return <span className="automation-status"><i/>Paper automation · {status}</span>;
+}
 
 export default function DashboardPage() {
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const [selectedAgent, setSelectedAgent] = useState<number | null>(null);
-  const [backtestResults, setBacktestResults] = useState<Record<number, MultiTFBacktestResult>>({});
-  const [backtesting, setBacktesting] = useState<Record<number, boolean>>({});
-
-  const { data: agents = [], isLoading: agentsLoading } = useQuery<TradingAgentResponse[]>({
-    queryKey: ['agents'],
-    queryFn: () => api.getAgents(),
-    refetchInterval: 10_000,
-  });
-
-  const { data: positions = [] } = useQuery({
-    queryKey: ['positions'],
-    queryFn: () => api.getPositions(),
-    refetchInterval: 10_000,
-  });
-
-  const { data: riskStatus } = useQuery({
-    queryKey: ['riskStatus'],
-    queryFn: () => api.getRiskStatus(),
-    refetchInterval: 10_000,
-  });
-
-  const startAgent = useMutation({
-    mutationFn: (id: number) => api.startAgent(id),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['agents'] }); toast.success('Agent started'); },
-    onError: () => toast.error('Failed to start agent'),
-  });
-
-  const runBacktest = async (agent: TradingAgentResponse) => {
-    setBacktesting(prev => ({ ...prev, [agent.id]: true }));
-    try {
-      const result = await api.runMultiTFBacktest({
-        symbol: 'BTCUSDT',
-        initialCapital: 500,
-        slippageBps: 5,
-        startDate: '2025-03-01',
-        endDate: '2025-06-01',
-      });
-      setBacktestResults(prev => ({ ...prev, [agent.id]: result }));
-      toast.success(`Backtest complete: ${result.totalTrades} trades, ${fmtPct(result.totalReturnPct)} return`);
-    } catch {
-      toast.error('Backtest failed');
-    } finally {
-      setBacktesting(prev => ({ ...prev, [agent.id]: false }));
-    }
-  };
-
-  const agentsToShow = agents.length > 0 ? agents.slice(0, 6) : [];
-
-  return (
-    <div style={{ maxWidth: 1200, margin: '0 auto' }}>
-      <PageHeader title="AI Trading Platform" subtitle="SELECT AGENT → BACKTEST → PAPER TRADE → GO LIVE" />
-
-      {/* ── Agent Pipeline Section ── */}
-      <div style={{ marginBottom: '1.5rem' }}>
-        <div style={{
-          fontFamily: 'var(--font-body)',
-          fontSize: '0.75rem',
-          fontWeight: 600,
-          color: 'var(--on-surface)',
-          textTransform: 'uppercase',
-          letterSpacing: '0.06em',
-          marginBottom: '0.75rem',
-        }}>
-          Trading Agents
-        </div>
-
-        {agentsLoading ? (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '0.75rem' }}>
-            {[1, 2, 3].map(i => <Skeleton key={i} height={180} />)}
-          </div>
-        ) : agentsToShow.length === 0 ? (
-          <div className="qe-card" style={{
-            textAlign: 'center',
-            padding: '3rem 2rem',
-            color: 'var(--outline)',
-          }}>
-            <Activity size={40} style={{ marginBottom: '1rem', opacity: 0.5 }} />
-            <div style={{ fontFamily: 'var(--font-display)', fontSize: '1rem', marginBottom: '0.5rem', color: 'var(--on-surface)' }}>
-              No Trading Agents Yet
-            </div>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', marginBottom: '1rem' }}>
-              Create your first AI trading agent to start the pipeline
-            </div>
-            <button className="btn-primary" onClick={() => navigate('/backtest')}>
-              Create Agent
-            </button>
-          </div>
-        ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '0.75rem' }}>
-            {agentsToShow.map(agent => {
-              const color = AGENT_COLORS[agent.name] || '#00e479';
-              const result = backtestResults[agent.id];
-              const isBacktesting = backtesting[agent.id];
-              const isActive = agent.active;
-              const isPaper = agent.lifecycleState === 'PAPER_TRADING';
-              const isLive = agent.lifecycleState === 'LIVE';
-
-              return (
-                <div
-                  key={agent.id}
-                  className="qe-card"
-                  onClick={() => setSelectedAgent(selectedAgent === agent.id ? null : agent.id)}
-                  style={{
-                    padding: 0,
-                    cursor: 'pointer',
-                    border: selectedAgent === agent.id ? `1px solid ${color}` : '1px solid var(--outline-variant)',
-                    transition: 'border-color 200ms',
-                  }}
-                >
-                  {/* Agent Header */}
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.75rem',
-                    padding: '1rem 1.25rem',
-                    background: `linear-gradient(135deg, ${color}15, transparent)`,
-                  }}>
-                    <div style={{
-                      width: 40,
-                      height: 40,
-                      borderRadius: 8,
-                      background: color,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontFamily: 'var(--font-display)',
-                      fontWeight: 700,
-                      fontSize: '0.875rem',
-                      color: '#0d1117',
-                      flexShrink: 0,
-                    }}>
-                      {agent.personaInitials || agent.name.charAt(0)}
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{
-                        fontFamily: 'var(--font-display)',
-                        fontSize: '0.9375rem',
-                        fontWeight: 600,
-                        color: 'var(--on-surface)',
-                      }}>
-                        {agent.name}
-                      </div>
-                      <div style={{
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: '0.625rem',
-                        color: 'var(--outline)',
-                        marginTop: 2,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                      }}>
-                        {agent.agentRole?.replace(/_/g, ' ')} · {agent.lifecycleState}
-                      </div>
-                    </div>
-                    <div style={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: '50%',
-                      background: isLive ? '#00e479' : isPaper ? '#fbbf24' : isActive ? '#3b82f6' : 'var(--outline)',
-                      flexShrink: 0,
-                    }} />
-                  </div>
-
-                  {/* Agent Action Buttons */}
-                  <div style={{
-                    display: 'flex',
-                    gap: '0.5rem',
-                    padding: '0.75rem 1.25rem',
-                    borderTop: '1px solid var(--outline-variant)',
-                  }}>
-                    <button
-                      className="btn-primary"
-                      style={{ flex: 1, padding: '0.5rem 0.75rem', fontSize: '0.6875rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}
-                      onClick={(e) => { e.stopPropagation(); runBacktest(agent); }}
-                      disabled={isBacktesting}
-                    >
-                      <FlaskConical size={12} />
-                      {isBacktesting ? 'Running...' : 'Backtest'}
-                    </button>
-                    <button
-                      className="btn-secondary"
-                      style={{ flex: 1, padding: '0.5rem 0.75rem', fontSize: '0.6875rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}
-                      onClick={(e) => { e.stopPropagation(); startAgent.mutate(agent.id); }}
-                    >
-                      <Play size={12} />
-                      Paper Trade
-                    </button>
-                    <button
-                      className="btn-secondary"
-                      style={{ flex: 1, padding: '0.5rem 0.75rem', fontSize: '0.6875rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}
-                      onClick={(e) => { e.stopPropagation(); navigate('/trade'); }}
-                    >
-                      <Zap size={12} />
-                      Go Live
-                    </button>
-                  </div>
-
-                  {/* Backtest Results (shown when expanded) */}
-                  {selectedAgent === agent.id && result && (
-                    <div style={{
-                      padding: '0.75rem 1.25rem',
-                      borderTop: '1px solid var(--outline-variant)',
-                      background: 'rgba(0,0,0,0.2)',
-                    }}>
-                      <div style={{
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: '0.625rem',
-                        color: 'var(--outline)',
-                        textTransform: 'uppercase',
-                        marginBottom: '0.5rem',
-                      }}>
-                        Backtest Results
-                      </div>
-                      <div style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(4, 1fr)',
-                        gap: '0.5rem',
-                      }}>
-                        <MiniStat label="Return" value={fmtPct(result.totalReturnPct)} color={result.totalReturnPct >= 0 ? '#00e479' : 'var(--error)'} />
-                        <MiniStat label="Win Rate" value={`${result.winRate.toFixed(1)}%`} color="#00e479" />
-                        <MiniStat label="Trades" value={String(result.totalTrades)} color="var(--primary)" />
-                        <MiniStat label="Max DD" value={`${result.maxDrawdownPct.toFixed(1)}%`} color="var(--error)" />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* ── Quick Stats Bar ── */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(4, 1fr)',
-        gap: '0.5rem',
-        marginBottom: '1.5rem',
-      }}>
-        <QuickStat
-          icon={<BarChart3 size={14} />}
-          label="Agents"
-          value={String(agents.length)}
-          color="var(--primary)"
-        />
-        <QuickStat
-          icon={<Activity size={14} />}
-          label="Active"
-          value={String(agents.filter(a => a.active).length)}
-          color="#00e479"
-        />
-        <QuickStat
-          icon={<TrendingUp size={14} />}
-          label="Positions"
-          value={String(positions.length)}
-          color="#3b82f6"
-        />
-        <QuickStat
-          icon={<Zap size={14} />}
-          label="Kill Switch"
-          value={riskStatus?.killSwitchActive ? 'ON' : 'OFF'}
-          color={riskStatus?.killSwitchActive ? 'var(--error)' : '#00e479'}
-        />
-      </div>
-
-      {/* ── Pipeline Flow Guide ── */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: '1rem',
-        padding: '1.25rem',
-        background: 'var(--surface-container-low)',
-        borderRadius: 8,
-        border: '1px solid var(--outline-variant)',
-        flexWrap: 'wrap',
-      }}>
-        {[
-          { step: 1, label: 'Select Agent', desc: 'Choose an AI trading agent above', icon: <Activity size={14} /> },
-          { step: 2, label: 'Backtest', desc: 'Validate strategy on historical data', icon: <FlaskConical size={14} /> },
-          { step: 3, label: 'Paper Trade', desc: 'Simulate with virtual money', icon: <Play size={14} /> },
-          { step: 4, label: 'Go Live', desc: 'Execute on real markets', icon: <Zap size={14} /> },
-        ].map((s, i) => (
-          <div key={s.step} style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            fontFamily: 'var(--font-mono)',
-          }}>
-            <div style={{
-              width: 28,
-              height: 28,
-              borderRadius: '50%',
-              background: 'var(--primary)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '0.75rem',
-              fontWeight: 700,
-              color: '#0d1117',
-              flexShrink: 0,
-            }}>
-              {s.step}
-            </div>
-            <div>
-              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--on-surface)' }}>{s.label}</div>
-              <div style={{ fontSize: '0.625rem', color: 'var(--outline)' }}>{s.desc}</div>
-            </div>
-            {i < 3 && (
-              <div style={{ color: 'var(--outline)', fontSize: '1.25rem', margin: '0 0.25rem' }}>→</div>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/* ─── Mini Stat for backtest results ─── */
-function MiniStat({ label, value, color }: { label: string; value: string; color: string }) {
-  return (
-    <div style={{ textAlign: 'center' }}>
-      <div style={{
-        fontFamily: 'var(--font-mono)',
-        fontSize: '0.5625rem',
-        color: 'var(--outline)',
-        textTransform: 'uppercase',
-        marginBottom: 2,
-      }}>
-        {label}
-      </div>
-      <div style={{
-        fontFamily: 'var(--font-mono)',
-        fontSize: '0.875rem',
-        fontWeight: 700,
-        color,
-      }}>
-        {value}
-      </div>
-    </div>
-  );
-}
-
-/* ─── Quick Stat ─── */
-function QuickStat({ icon, label, value, color }: { icon: React.ReactNode; label: string; value: string; color: string }) {
-  return (
-    <div style={{
-      padding: '0.75rem 1rem',
-      background: '#1a2235',
-      borderLeft: `2px solid ${color}`,
-      display: 'flex',
-      alignItems: 'center',
-      gap: '0.5rem',
-    }}>
-      <div style={{ color, flexShrink: 0 }}>{icon}</div>
-      <div style={{ minWidth: 0 }}>
-        <div style={{
-          fontFamily: 'var(--font-mono)',
-          fontSize: '0.5625rem',
-          color: 'var(--outline)',
-          textTransform: 'uppercase',
-        }}>
-          {label}
-        </div>
-        <div style={{
-          fontFamily: 'var(--font-mono)',
-          fontSize: '1.125rem',
-          fontWeight: 700,
-          color,
-        }}>
-          {value}
-        </div>
-      </div>
-    </div>
-  );
+  const [report, setReport] = useState<Report>();
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetch('/research/qualification.json', { signal: ctrl.signal, cache: 'no-cache' })
+      .then(async r => {
+        if (!r.ok) throw new Error('Report unavailable');
+        const result: Report = await r.json();
+        if (!usable(result)) {
+          throw new Error('Incomplete evidence');
+        }
+        setReport(result);
+      }).catch(() => { if (!ctrl.signal.aborted) setError(true); });
+    return () => ctrl.abort();
+  }, []);
+  if (report) return <QualificationReport report={report}/>;
+  return <section><PageHeader title="Strategy qualification" subtitle="Out-of-sample strategy research" />
+    <PaperAutomationStatus/><p className="desk-notice" role="status">{error ? 'Qualification evidence unavailable. Status unverified.' : 'Loading qualification evidence…'}</p>
+  </section>;
 }

@@ -1,5 +1,11 @@
 package com.QuantPlatformApplication.QuantPlatformApplication.controller;
 
+import java.util.Set;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
+import reactor.core.publisher.Mono;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.QuantPlatformApplication.QuantPlatformApplication.client.BinanceHistoricalClient;
 import com.QuantPlatformApplication.QuantPlatformApplication.model.dto.MarketDataResponse;
 import com.QuantPlatformApplication.QuantPlatformApplication.model.entity.MarketDataEntity;
 import com.QuantPlatformApplication.QuantPlatformApplication.service.MarketDataService;
@@ -31,8 +37,21 @@ public class MarketDataController {
 
     private final MarketDataService marketDataService;
 
-    public MarketDataController(MarketDataService marketDataService) {
+    private final BinanceHistoricalClient binance;
+
+    public MarketDataController(MarketDataService marketDataService,
+            BinanceHistoricalClient binance) {
+        this.binance = binance;
         this.marketDataService = marketDataService;
+    }
+
+    @GetMapping("/depth/{symbol}")
+    public Mono<JsonNode> depth(@PathVariable String symbol) {
+        if (!Set.of("BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT").contains(symbol)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported market");
+        }
+        return binance.depth(symbol).onErrorMap(e -> new ResponseStatusException(
+                HttpStatus.BAD_GATEWAY, "Market depth unavailable"));
     }
 
     /**

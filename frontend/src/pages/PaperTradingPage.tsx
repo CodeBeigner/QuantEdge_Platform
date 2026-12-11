@@ -1,44 +1,51 @@
 import { useQuery } from '@tanstack/react-query';
-import { Activity, Check, X, TrendingUp, TrendingDown } from 'lucide-react';
+import { ArrowUpRight, Check, Minus, X, TrendingUp, TrendingDown, BookOpen, CalendarDays } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { api } from '@/services/api';
 import { PageHeader } from '@/components/ui/PageHeader';
 import type { PaperGate, PaperMetrics, PaperTrade } from '@/types/paperTrading';
 
-function TrafficLight({ pass, label, value }: { pass: boolean; label: string; value: string }) {
-  return (
-    <div
-      className="p-4 rounded-lg"
-      style={{
-        background: 'var(--surface-container-low)',
-        border: `1px solid ${pass ? 'rgba(0,255,136,0.4)' : 'rgba(239,68,68,0.4)'}`,
-      }}
-    >
-      <div className="flex items-center gap-2 mb-1">
-        {pass ? <Check size={16} className="text-[#00ff88]" /> : <X size={16} className="text-[#ef4444]" />}
-        <span className="text-sm font-medium" style={{ color: 'var(--on-surface)' }}>{label}</span>
-      </div>
-      <div className="text-xl font-mono" style={{ color: pass ? 'var(--tertiary)' : 'var(--error)' }}>
-        {value}
-      </div>
+const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+function PaperSummary({ metrics }: { metrics: PaperMetrics }) {
+  const observed = Math.max(0, Math.min(metrics.windowDays, metrics.observedDays));
+  return <section className="paper-summary desk-panel" aria-label="Paper performance">
+    <div className="paper-balance">
+      <span className="metric-label">Gross realized P&amp;L</span>
+      <b className={metrics.totalPnl < 0 ? 'loss' : metrics.totalPnl > 0 ? 'gain' : ''}>{currency.format(metrics.totalPnl)}</b>
+      <p>Simulated fills at candle prices. Fees, slippage and funding are excluded.</p>
     </div>
-  );
+    <div className="paper-coverage"><div className="coverage-label"><CalendarDays size={16}/><h2>Observation window</h2></div>
+      <div className="coverage-total"><strong>{observed}</strong><span> / {metrics.windowDays} days</span></div>
+      <div className="coverage-track" aria-hidden="true">{Array.from({length:metrics.windowDays}, (_,i) => <i key={i} className={i<observed?'elapsed':''}/>)}</div>
+      <p>{metrics.tradeCount} closed trades · {metrics.winningTrades} wins</p>
+    </div>
+  </section>;
 }
 
 function GateDashboard({ metrics, gate }: { metrics: PaperMetrics; gate: PaperGate }) {
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
-      <TrafficLight pass={gate.sharpePass}    label="Sharpe > 1.5"    value={metrics.sharpe.toFixed(2)} />
-      <TrafficLight pass={gate.drawdownPass}  label="MaxDD < 15%"      value={`${(metrics.maxDrawdownPct * 100).toFixed(1)}%`} />
-      <TrafficLight pass={gate.winRatePass}   label="WinRate 55-65%"   value={`${(metrics.winRate * 100).toFixed(1)}%`} />
-      <TrafficLight pass={gate.tradeCountPass} label="Trades > 50"     value={`${metrics.tradeCount}`} />
-      <TrafficLight pass={gate.windowPass}    label="Window ≥ 4 weeks" value={`${metrics.windowDays}d`} />
-    </div>
-  );
+  const rows = [
+    { label:'Sharpe ratio', target:'Above 1.5', value:metrics.sharpe?.toFixed(2), pass:gate.sharpePass },
+    { label:'Maximum drawdown', target:'Below 15%', value:metrics.maxDrawdownPct == null ? null : (metrics.maxDrawdownPct * 100).toFixed(1)+'%', pass:gate.drawdownPass },
+    { label:'Win rate', target:'55–65%', value:metrics.winRate == null ? null : (metrics.winRate * 100).toFixed(1)+'%', pass:gate.winRatePass },
+    { label:'Closed trades', target:'More than 50', value:String(metrics.tradeCount), pass:gate.tradeCountPass },
+    { label:'Observed history', target:'At least 28 days', value:metrics.observedDays+' days', pass:gate.windowPass },
+  ];
+  return <section className="desk-panel"><div className="panel-heading"><h2>Paper monitoring criteria</h2>
+    <span className="desk-tag">{gate.allPass ? 'Criteria met' : 'Collecting evidence'}</span></div>
+    <div className="paper-gates">{rows.map(row => <div key={row.label} className="paper-gate">
+      <span className="metric-label">{row.label}</span><b>{row.value ?? '—'}</b><small>{row.target}</small>
+      <span className={'gate-state '+(row.pass ? 'gain' : row.value == null || !metrics.tradeCount ? '' : 'loss')}>
+        {row.pass ? <Check/> : row.value == null || !metrics.tradeCount ? <Minus/> : <X/>}
+        {row.pass ? 'Passed' : row.value == null || !metrics.tradeCount ? 'Awaiting data' : 'Unmet'}
+      </span>
+    </div>)}</div>
+  </section>;
 }
 
 function TradeRow({ trade }: { trade: PaperTrade }) {
   const isLong = trade.direction === 'LONG';
-  const outcome = trade.outcome?.outcome as string | undefined;
+  const outcome = typeof trade.outcome?.outcome === 'string' ? trade.outcome.outcome : undefined;
   const pnl = trade.outcome?.realized_pnl as number | undefined;
   return (
     <tr className="border-b" style={{ borderColor: 'var(--outline-variant)' }}>
@@ -60,7 +67,7 @@ function TradeRow({ trade }: { trade: PaperTrade }) {
       </td>
       <td className="py-2 px-3 text-sm">{outcome ?? '—'}</td>
       <td className="py-2 px-3 text-sm font-mono" style={{ color: (pnl ?? 0) >= 0 ? 'var(--tertiary)' : 'var(--error)' }}>
-        {pnl !== undefined ? `${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}` : '—'}
+        {typeof pnl === 'number' ? `${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}` : '—'}
       </td>
     </tr>
   );
@@ -79,56 +86,31 @@ export default function PaperTradingPage() {
   });
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Paper Trading"
-        subtitle="Rolling 4-week validation gate + trade history"
-      >
-        <Activity size={20} />
+    <div className="paper-page">
+      <PageHeader title="Paper trading" subtitle="Simulated performance over the last 28 days.">
+        <Link className="desk-button" to="/dashboard">Strategy qualification<ArrowUpRight size={15}/></Link>
       </PageHeader>
-
+      {metrics.isLoading && <p role="status">Loading paper metrics…</p>}
+      {metrics.isError && <p role="alert">Paper metrics could not be refreshed. <button onClick={() => metrics.refetch()}>Retry</button></p>}
       {metrics.data && (
         <>
-          <div>
-            <h3 className="text-sm font-semibold mb-3" style={{ color: 'var(--on-surface-variant)' }}>
-              Validation Gate (spec §4.7)
-            </h3>
-            <GateDashboard metrics={metrics.data.metrics} gate={metrics.data.gate} />
-          </div>
-
-          <div
-            className="p-4 rounded-lg"
-            style={{ background: 'var(--surface-container-low)', border: '1px solid var(--outline-variant)' }}
-          >
-            <div className="flex items-baseline justify-between mb-2">
-              <span className="text-xs" style={{ color: 'var(--outline)' }}>
-                {metrics.data.metrics.tradeCount} trades · {metrics.data.metrics.winningTrades} wins ·
-                {' '}total P&L ${metrics.data.metrics.totalPnl.toFixed(2)}
-              </span>
-              <span className="text-xs font-semibold" style={{
-                color: metrics.data.gate.allPass ? 'var(--tertiary)' : 'var(--outline)'
-              }}>
-                {metrics.data.gate.allPass ? '✅ ALL CRITERIA PASS' : '⏳ IN VALIDATION'}
-              </span>
-            </div>
-          </div>
+          <PaperSummary metrics={metrics.data.metrics}/>
+          {metrics.data.metrics.missingPnlCount > 0 && <p role="status" className="desk-notice">{metrics.data.metrics.missingPnlCount} closed ledger records lack realized P&amp;L. Totals include priced records only.</p>}
+          <GateDashboard metrics={metrics.data.metrics} gate={metrics.data.gate}/>
         </>
       )}
 
+      {trades.isLoading && <p role="status">Loading paper history…</p>}
+      {trades.isError && <p role="alert">Paper history could not be refreshed. <button onClick={() => trades.refetch()}>Retry</button></p>}
       {trades.data && (
-        <div
-          className="p-4 rounded-lg"
-          style={{ background: 'var(--surface-container-low)', border: '1px solid var(--outline-variant)' }}
-        >
-          <h3 className="text-sm font-semibold mb-3" style={{ color: 'var(--on-surface-variant)' }}>
-            Trade History
-          </h3>
+        <div className="desk-panel">
+          <div className="panel-heading"><h2>Trade history</h2><Link className="desk-inline-link" to="/trade-log">Open trade log<ArrowUpRight size={14}/></Link></div>
           {trades.data.length === 0 ? (
-            <div className="text-sm text-center py-6" style={{ color: 'var(--outline)' }}>
-              No paper trades yet. The scheduler runs every 15 minutes on :00/:15/:30/:45 UTC.
+            <div className="paper-empty">
+              <BookOpen size={23} strokeWidth={1.5}/><p>No paper positions have been recorded yet.</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="scroll-table">
               <table className="w-full text-left">
                 <thead>
                   <tr className="text-xs uppercase" style={{ color: 'var(--outline)' }}>
@@ -138,7 +120,7 @@ export default function PaperTradingPage() {
                     <th className="py-2 px-3">Entry</th>
                     <th className="py-2 px-3">Status</th>
                     <th className="py-2 px-3">Outcome</th>
-                    <th className="py-2 px-3">P&L</th>
+                    <th className="py-2 px-3">Gross P&L</th>
                   </tr>
                 </thead>
                 <tbody>

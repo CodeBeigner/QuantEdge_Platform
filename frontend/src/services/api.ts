@@ -6,6 +6,16 @@ import type {
 } from '@/types';
 import type { PaperMetricsResponse, PaperTrade } from '@/types/paperTrading';
 
+export interface DeltaAccountStatus {
+  environment: 'disabled' | 'testnet' | 'production';
+  linked: boolean;
+}
+export interface DeltaPortfolio {
+  observedAt: string;
+  balances: { asset: string | null; total: string | null; available: string | null }[];
+  positions: { product: string | null; contracts: string | null; entryPrice: string | null }[];
+}
+
 const API_BASE = '/api/v1';
 
 class ApiError extends Error {
@@ -28,7 +38,8 @@ function headers(withAuth = true): HeadersInit {
   return h;
 }
 
-async function request<T>(url: string, options: RequestInit = {}, retries = 3): Promise<T> {
+async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const retries = !options.method || options.method === 'GET' ? 3 : 1;
   let lastErr: Error | null = null;
   for (let attempt = 0; attempt < retries; attempt++) {
     try {
@@ -289,6 +300,14 @@ export const api = {
   autoGenerateStrategy: (symbol: string) =>
     post<Record<string, unknown>>(`/strategies/auto-generate?symbol=${symbol}`),
 
+  deltaAccountStatus: () => get<DeltaAccountStatus>('/account-links/delta'),
+  deltaPortfolio: () => get<DeltaPortfolio>('/account-links/delta/portfolio'),
+  linkDeltaAccount: (apiKey: string, apiSecret: string) =>
+    request<DeltaPortfolio>(`${API_BASE}/account-links/delta`, {
+      method: 'PUT', headers: headers(), body: JSON.stringify({ apiKey, apiSecret }),
+    }),
+  unlinkDeltaAccount: () => del<void>('/account-links/delta'),
+
   // === Phase 1-4 APIs ===
 
   getDeltaProducts: (testnet = true) =>
@@ -333,7 +352,7 @@ export const api = {
     request<SystemVersion>(`${API_BASE}/system/version`, { headers: headers() }),
 
   getTradeLogs: () =>
-    request<TradeLog[]>(`${API_BASE}/trade-logs`, { headers: headers() }).catch(() => [] as TradeLog[]),
+    request<TradeLog[]>(`${API_BASE}/trade-logs`, { headers: headers() }),
 
   getTradeLog: (tradeId: string) =>
     request<TradeLog>(`${API_BASE}/trade-logs/${tradeId}`, { headers: headers() }),
@@ -343,6 +362,9 @@ export const api = {
       method: 'POST', headers: headers(),
       body: JSON.stringify(config),
     }),
+
+  getDepth: (symbol: string) =>
+    get<{ T: number; asks: [string, string][]; bids: [string, string][] }>(`/market-data/depth/${encodeURIComponent(symbol)}`),
 
   getCandles: (symbol: string, interval = '15m', days = 7) =>
     request<Array<{ time: number; open: number; high: number; low: number; close: number; volume: number }>>(

@@ -19,6 +19,7 @@ class PaperTradePersisterTest {
     @Test
     void persist_writesTradeLogWithExplanation() {
         TradeLogRepository repo = mock(TradeLogRepository.class);
+        when(repo.lockPaperEntryPermission()).thenReturn(true);
         when(repo.save(any(TradeLog.class))).thenAnswer(inv -> inv.getArgument(0));
 
         TradeSignal sig = TradeSignal.builder()

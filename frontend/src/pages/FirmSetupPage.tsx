@@ -48,7 +48,7 @@ const STEPS = 3;
 
 function StepDots({ step }: { step: number }) {
   return (
-    <div className="mb-8 flex items-center justify-center gap-3">
+    <div className="mb-8 flex items-center gap-2" aria-hidden="true">
       {Array.from({ length: STEPS }, (_, i) => {
         const n = i + 1;
         const done = n < step;
@@ -56,12 +56,12 @@ function StepDots({ step }: { step: number }) {
         return (
           <span
             key={n}
-            className={`h-2.5 w-2.5 rounded-full transition-all ${
+            className={`h-1 flex-1 rounded-full transition-all ${
               done
-                ? 'bg-[#3b82f6]'
+                ? 'bg-[var(--primary)]'
                 : active
-                  ? 'animate-pulse-glow scale-125 bg-[#00ff88] shadow-[0_0_14px_rgba(0,255,136,0.55)]'
-                  : 'bg-[#64748b]/50'
+                  ? 'bg-[var(--primary)]'
+                  : 'bg-[var(--outline)]/50'
             }`}
             title={`Step ${n}`}
           />
@@ -121,21 +121,12 @@ export function FirmSetupPage() {
   const riskLabel = RISK_LEVELS.find((r) => r.value === riskAppetite)?.label ?? '—';
 
   return (
-    <div className="min-h-screen bg-[#0a0f1c] px-4 py-12 text-[#f1f5f9]">
+    <div className="firm-setup">
       <div className="mx-auto max-w-xl">
-        <div className="mb-6 text-center">
-          <div className="mb-3 inline-flex items-center gap-2">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-[#00ff88] to-[#3b82f6] text-sm font-bold text-[#0a0f1c]">
-              Q
-            </div>
-            <div className="text-left">
-              <p className="text-lg font-semibold text-[#f1f5f9]">Firm onboarding</p>
-              <p className="text-sm text-[#64748b]">QuantEdge Firm OS</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-[#1a2234]/90 backdrop-blur-xl border border-[#2a3650] rounded-2xl p-8 shadow-2xl shadow-black/40">
+        <header className="page-header">
+          <div><h1>Firm onboarding</h1><p className="subtitle">Step {step} of {STEPS} · {['Firm profile', 'Capital and risk', 'Review setup'][step - 1]}</p></div>
+        </header>
+        <div className="desk-panel p-5 sm:p-8">
           <StepDots step={step} />
 
           {error ? (
@@ -150,38 +141,40 @@ export function FirmSetupPage() {
           {step === 1 ? (
             <div className="space-y-6 animate-in">
               <div>
-                <label className="mb-2 flex items-center gap-2 text-sm font-medium text-[#94a3b8]">
-                  <Building2 className="h-4 w-4 text-[#3b82f6]" aria-hidden />
+                <label htmlFor="firm-name" className="mb-2 flex items-center gap-2 text-sm font-medium text-[var(--on-surface-variant)]">
+                  <Building2 className="h-4 w-4 text-[var(--primary)]" aria-hidden />
                   Firm name
                 </label>
                 <input
                   type="text"
+                  id="firm-name"
                   value={firmName}
                   onChange={(e) => setFirmName(e.target.value)}
                   placeholder="e.g. Apex Quant Partners"
-                  className="w-full rounded-xl border border-[#2a3650] bg-[#111827]/80 px-4 py-3 text-[#f1f5f9] placeholder:text-[#64748b] outline-none transition focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6]"
+                  className="w-full rounded-xl border border-[var(--outline-variant)] bg-[var(--surface)]/80 px-4 py-3 text-[var(--on-surface)] placeholder:text-[var(--outline)] outline-none transition focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)]"
                 />
               </div>
               <div>
-                <p className="mb-3 text-sm font-medium text-[#94a3b8]">Firm type</p>
+                <p className="mb-3 text-sm font-medium text-[var(--on-surface-variant)]">Firm type</p>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {FIRM_TYPES.map((opt) => {
                     const selected = firmType === opt.value;
                     return (
                       <button
                         key={opt.value}
+                        aria-pressed={selected}
                         type="button"
                         onClick={() => setFirmType(opt.value)}
                         className={`flex items-start gap-3 rounded-xl border p-4 text-left transition ${
                           selected
-                            ? 'border-[#00ff88]/60 bg-[#111827] shadow-[0_0_0_1px_rgba(0,255,136,0.25)]'
-                            : 'border-[#2a3650] bg-[#111827]/50 hover:border-[#3b82f6]/40'
+                            ? 'border-[var(--primary)]/60 bg-[var(--surface)]'
+                            : 'border-[var(--outline-variant)] bg-[var(--surface)]/50 hover:border-[var(--primary)]/40'
                         }`}
                       >
                         <span className="text-2xl leading-none" aria-hidden>
                           {opt.emoji}
                         </span>
-                        <span className="text-sm font-medium text-[#f1f5f9]">{opt.label}</span>
+                        <span className="text-sm font-medium text-[var(--on-surface)]">{opt.label}</span>
                       </button>
                     );
                   })}
@@ -193,26 +186,27 @@ export function FirmSetupPage() {
           {step === 2 ? (
             <div className="space-y-6 animate-in">
               <div>
-                <label className="mb-2 flex items-center gap-2 text-sm font-medium text-[#94a3b8]">
-                  <Wallet className="h-4 w-4 text-[#3b82f6]" aria-hidden />
+                <label htmlFor="initial-capital" className="mb-2 flex items-center gap-2 text-sm font-medium text-[var(--on-surface-variant)]">
+                  <Wallet className="h-4 w-4 text-[var(--primary)]" aria-hidden />
                   Initial capital (USD)
                 </label>
                 <input
                   type="number"
                   min={1}
                   step="1000"
+                  id="initial-capital"
                   value={initialCapital}
                   onChange={(e) => setInitialCapital(e.target.value)}
                   placeholder="1000000"
-                  className="w-full rounded-xl border border-[#2a3650] bg-[#111827]/80 px-4 py-3 font-mono text-[#f1f5f9] placeholder:text-[#64748b] outline-none transition focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6]"
+                  className="w-full rounded-xl border border-[var(--outline-variant)] bg-[var(--surface)]/80 px-4 py-3 font-mono text-[var(--on-surface)] placeholder:text-[var(--outline)] outline-none transition focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)]"
                 />
                 {!capitalValid && initialCapital !== '' ? (
                   <p className="mt-1.5 text-xs text-red-400">Enter a positive number</p>
                 ) : null}
               </div>
               <div>
-                <p className="mb-3 flex items-center gap-2 text-sm font-medium text-[#94a3b8]">
-                  <Shield className="h-4 w-4 text-[#3b82f6]" aria-hidden />
+                <p className="mb-3 flex items-center gap-2 text-sm font-medium text-[var(--on-surface-variant)]">
+                  <Shield className="h-4 w-4 text-[var(--primary)]" aria-hidden />
                   Risk appetite
                 </p>
                 <div className="flex flex-col gap-2">
@@ -221,16 +215,17 @@ export function FirmSetupPage() {
                     return (
                       <button
                         key={r.value}
+                        aria-pressed={selected}
                         type="button"
                         onClick={() => setRiskAppetite(r.value)}
                         className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left transition ${
                           selected
-                            ? 'border-[#00ff88]/60 bg-[#111827] shadow-[0_0_0_1px_rgba(0,255,136,0.25)]'
-                            : 'border-[#2a3650] bg-[#111827]/50 hover:border-[#3b82f6]/40'
+                            ? 'border-[var(--primary)]/60 bg-[var(--surface)]'
+                            : 'border-[var(--outline-variant)] bg-[var(--surface)]/50 hover:border-[var(--primary)]/40'
                         }`}
                       >
-                        <span className="font-medium text-[#f1f5f9]">{r.label}</span>
-                        <span className="text-xs text-[#64748b]">{r.hint}</span>
+                        <span className="font-medium text-[var(--on-surface)]">{r.label}</span>
+                        <span className="text-xs text-[var(--outline)]">{r.hint}</span>
                       </button>
                     );
                   })}
@@ -241,22 +236,22 @@ export function FirmSetupPage() {
 
           {step === 3 ? (
             <div className="space-y-5 animate-in">
-              <div className="flex items-center gap-2 text-[#94a3b8]">
-                <CheckCircle2 className="h-5 w-5 text-[#00ff88]" aria-hidden />
+              <div className="flex items-center gap-2 text-[var(--on-surface-variant)]">
+                <CheckCircle2 className="h-5 w-5 text-[var(--primary)]" aria-hidden />
                 <span className="text-sm font-medium">Review your setup</span>
               </div>
-              <dl className="space-y-3 rounded-xl border border-[#2a3650] bg-[#111827]/60 p-4">
+              <dl className="space-y-3 rounded-xl border border-[var(--outline-variant)] bg-[var(--surface)]/60 p-4">
                 <div className="flex justify-between gap-4 text-sm">
-                  <dt className="text-[#64748b]">Firm name</dt>
-                  <dd className="text-right font-medium text-[#f1f5f9]">{firmName.trim() || '—'}</dd>
+                  <dt className="text-[var(--outline)]">Firm name</dt>
+                  <dd className="text-right font-medium text-[var(--on-surface)]">{firmName.trim() || '—'}</dd>
                 </div>
                 <div className="flex justify-between gap-4 text-sm">
-                  <dt className="text-[#64748b]">Firm type</dt>
-                  <dd className="text-right font-medium text-[#f1f5f9]">{firmTypeLabel}</dd>
+                  <dt className="text-[var(--outline)]">Firm type</dt>
+                  <dd className="text-right font-medium text-[var(--on-surface)]">{firmTypeLabel}</dd>
                 </div>
                 <div className="flex justify-between gap-4 text-sm">
-                  <dt className="text-[#64748b]">Initial capital</dt>
-                  <dd className="text-right font-mono font-medium text-[#f1f5f9]">
+                  <dt className="text-[var(--outline)]">Initial capital</dt>
+                  <dd className="text-right font-mono font-medium text-[var(--on-surface)]">
                     {capitalValid
                       ? new Intl.NumberFormat('en-US', {
                           style: 'currency',
@@ -267,20 +262,20 @@ export function FirmSetupPage() {
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4 text-sm">
-                  <dt className="text-[#64748b]">Risk appetite</dt>
-                  <dd className="text-right font-medium text-[#f1f5f9]">{riskLabel}</dd>
+                  <dt className="text-[var(--outline)]">Risk appetite</dt>
+                  <dd className="text-right font-medium text-[var(--on-surface)]">{riskLabel}</dd>
                 </div>
               </dl>
             </div>
           ) : null}
 
-          <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#2a3650] pt-6">
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--outline-variant)] pt-6">
             {step > 1 ? (
               <button
                 type="button"
                 onClick={goBack}
                 disabled={isSubmitting}
-                className="inline-flex items-center gap-1 rounded-xl border border-[#2a3650] bg-transparent px-4 py-2.5 text-sm font-medium text-[#94a3b8] transition hover:border-[#3b82f6]/50 hover:text-[#f1f5f9] disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-xl border border-[var(--outline-variant)] bg-transparent px-4 py-2.5 text-sm font-medium text-[var(--on-surface-variant)] transition hover:border-[var(--primary)]/50 hover:text-[var(--on-surface)] disabled:opacity-50"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden />
                 Back
@@ -294,7 +289,7 @@ export function FirmSetupPage() {
                 type="button"
                 onClick={goNext}
                 disabled={(step === 1 && !canAdvance1) || (step === 2 && !canAdvance2)}
-                className="ml-auto inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-[#00ff88] to-[#3b82f6] px-5 py-2.5 text-sm font-semibold text-[#0a0f1c] shadow-lg shadow-[#00ff88]/15 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+                className="ml-auto inline-flex items-center gap-1 rounded-xl bg-[var(--primary)] px-5 py-2.5 text-sm font-semibold text-[var(--on-primary)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Continue
                 <ChevronRight className="h-4 w-4" aria-hidden />
@@ -304,7 +299,7 @@ export function FirmSetupPage() {
                 type="button"
                 onClick={() => void handleSubmit()}
                 disabled={isSubmitting || !canAdvance1 || !canAdvance2}
-                className="ml-auto inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#00ff88] to-[#3b82f6] px-5 py-2.5 text-sm font-semibold text-[#0a0f1c] shadow-lg shadow-[#00ff88]/15 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+                className="ml-auto inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-5 py-2.5 text-sm font-semibold text-[var(--on-primary)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isSubmitting ? (
                   <>

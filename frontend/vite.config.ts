@@ -4,10 +4,25 @@ import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
 
 /** Dev-server proxy target (e.g. http://host.docker.internal:8080 when Vite runs in Docker). */
+const localPaper = process.env.QUANTEDGE_LOCAL_PAPER === 'true'
 const backendTarget = process.env.VITE_BACKEND_URL ?? 'http://localhost:8080'
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  envDir: localPaper ? false : undefined,
+  plugins: [react(), tailwindcss(), {
+    name: 'local-paper-optional-services',
+    configurePreviewServer(server) {
+      if (!localPaper) return
+      server.middlewares.use((req, res, next) => {
+        const path = (req.url ?? '').split('?')[0]
+        const optional = /^\/(?:api\/(?:risk|budget|research|prediction|calmar|classifier|stacking|v1\/ml)|infrastructure)(?:\/|$)/
+        if (!optional.test(path)) return next()
+        res.statusCode = 503
+        res.setHeader('Content-Type', 'application/json')
+        res.end(JSON.stringify({ error: 'This optional service is offline in the local paper workspace' }))
+      })
+    },
+  }],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

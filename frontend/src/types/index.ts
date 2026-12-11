@@ -255,7 +255,7 @@ export interface SystemHealth {
     strategies: { status: string; count: number };
     riskEngine: { status: string };
     telegram: { status: string };
-    account: { balance: number; peakEquity: number; openPositions: number };
+    account: { balance: number; peakEquity: number; dailyRealizedLoss: number; exposure: number; openPositions: number };
     fundingRate: { current: number; historySize: number };
   };
 }

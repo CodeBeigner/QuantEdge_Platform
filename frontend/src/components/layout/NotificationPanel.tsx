@@ -39,11 +39,14 @@ export default function NotificationPanel({ open, onClose }: NotificationPanelPr
     return () => document.removeEventListener('keydown', handler);
   }, [open, onClose]);
 
+  if (!open) return null;
+
   return (
     <>
-      {open && <div style={{ position: 'fixed', inset: 0, zIndex: 40, background: 'rgba(14, 19, 32, 0.4)' }} onClick={onClose} />}
+      <div style={{ position: 'fixed', inset: 0, zIndex: 40, background: 'rgba(14, 19, 32, 0.4)' }} onClick={onClose} />
 
       <div
+        role="dialog" aria-label="Notifications"
         ref={panelRef}
         style={{
           position: 'fixed', top: 0, right: 0, zIndex: 50,
@@ -51,8 +54,6 @@ export default function NotificationPanel({ open, onClose }: NotificationPanelPr
           background: 'var(--surface-container-lowest)',
           borderLeft: '1px solid var(--outline-variant)',
           boxShadow: 'var(--shadow-lg)',
-          transition: 'transform 300ms ease-out',
-          transform: open ? 'translateX(0)' : 'translateX(100%)',
         }}
       >
         {/* Header */}
@@ -71,7 +72,7 @@ export default function NotificationPanel({ open, onClose }: NotificationPanelPr
             <button onClick={clearAll} className="btn-icon" title="Clear all" style={{ color: 'var(--error)' }}>
               <MaterialIcon name="delete_sweep" size={16} />
             </button>
-            <button onClick={onClose} className="btn-icon">
+            <button onClick={onClose} className="btn-icon" aria-label="Close notifications" autoFocus>
               <MaterialIcon name="close" size={18} />
             </button>
           </div>

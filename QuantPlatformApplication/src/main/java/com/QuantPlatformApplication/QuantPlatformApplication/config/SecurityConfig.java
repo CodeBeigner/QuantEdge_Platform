@@ -52,10 +52,14 @@ public class SecurityConfig {
                 // Stateless sessions — no HttpSession created or used
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
+                .exceptionHandling(errors -> errors.authenticationEntryPoint(
+                        (request, response, cause) -> response.sendError(401)))
+
                 // Authorization rules
                 .authorizeHttpRequests(auth -> auth
                         // Admin endpoints — always require authentication
                         // (declared before permitAll list so it can't be widened by accident)
+                        .requestMatchers(org.springframework.http.HttpMethod.PUT, "/api/v1/risk-config", "/api/v1/risk-config/**").authenticated()
                         .requestMatchers("/api/v1/admin/**").authenticated()
 
                         // Public endpoints — no token required

@@ -1,5 +1,6 @@
 package com.QuantPlatformApplication.QuantPlatformApplication.service;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import com.QuantPlatformApplication.QuantPlatformApplication.model.entity.MarketDataEntity;
 import com.QuantPlatformApplication.QuantPlatformApplication.repository.MarketDataRepository;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -25,6 +26,7 @@ import java.util.*;
  */
 @Slf4j
 @Service
+@ConditionalOnProperty(name = "quantedge.demo-ticks.enabled", havingValue = "true")
 public class PricePublisherService {
 
     private final SimpMessagingTemplate messagingTemplate;
@@ -75,8 +77,8 @@ public class PricePublisherService {
                 payload.put("volume", 10000 + rng.nextInt(90000));
                 payload.put("timestamp", Instant.now().toString());
 
-                messagingTemplate.convertAndSend("/topic/prices/" + symbol, payload);
-                messagingTemplate.convertAndSend("/topic/prices", payload);
+                messagingTemplate.convertAndSend("/topic/demo-prices/" + symbol, payload);
+                messagingTemplate.convertAndSend("/topic/demo-prices", payload);
 
                 meterRegistry.counter("quantedge.ticks.total", "type", "published").increment();
             }

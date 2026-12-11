@@ -14,12 +14,11 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Daily gap-filler: for each configured (symbol, timeframe), fetches the last
- * ~48h from Binance REST and upserts into market_data. Fills the gap between
+ * Gap-filler for each configured (symbol, timeframe). Fetches up to ten days from Binance REST and upserts into market_data. Fills the gap between
  * the monthly Binance Vision bulk dump and "now" so live features have
  * continuous history.
  *
- * Runs at 00:15 UTC daily by default (cron: "0 15 0 * * *").
+ * Runs just after each quarter-hour close in UTC.
  */
 @Slf4j
 @Component
@@ -55,7 +54,7 @@ public class MarketDataSyncScheduler {
         this.jdbc = jdbc;
     }
 
-    @Scheduled(cron = "${quantedge.sync.cron:0 15 0 * * *}", zone = "UTC")
+    @Scheduled(cron = "${quantedge.sync.cron:5 0/15 * * * *}", zone = "UTC")
     public void runDaily() {
         runOnce();
     }
@@ -63,13 +62,21 @@ public class MarketDataSyncScheduler {
     /** One iteration; visible for manual trigger and tests. */
     public void runOnce() {
         Instant until = Instant.now();
-        Instant since = until.minus(Duration.ofHours(48));
+        Instant earliest = until.minus(Duration.ofDays(10));
         log.info("Market data sync starting: symbols={} timeframes={} since={} until={}",
-                 symbols, timeframes, since, until);
+                 symbols, timeframes, earliest, until);
         int totalInserted = 0;
         for (String symbol : symbols) {
             for (String tf : timeframes) {
                 try {
+                    Instant since = earliest;
+                    if (jdbc != null) {
+                        var latest = jdbc.queryForObject("SELECT MAX(time) FROM market_data WHERE symbol = ? AND timeframe = ?",
+                                java.sql.Timestamp.class, BinanceHistoricalClient.toBinanceSymbol(symbol), tf);
+                        if (latest != null && latest.toInstant().isAfter(earliest) && latest.toInstant().isBefore(until)) {
+                            since = latest.toInstant();
+                        }
+                    }
                     List<Candle> candles = client.fetchCandles(symbol, tf, since, until);
                     int inserted = jdbc != null
                         ? client.persistToMarketData(symbol, tf, candles, jdbc)

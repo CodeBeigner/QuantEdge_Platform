@@ -1,5 +1,6 @@
 package com.QuantPlatformApplication.QuantPlatformApplication.client;
 
+import reactor.core.publisher.Mono;
 import com.QuantPlatformApplication.QuantPlatformApplication.engine.model.Candle;
 import com.QuantPlatformApplication.QuantPlatformApplication.engine.model.TimeFrame;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -41,6 +42,12 @@ public class BinanceHistoricalClient {
         this.objectMapper = new ObjectMapper();
     }
 
+    public Mono<JsonNode> depth(String symbol) {
+        return webClient.get().uri(b -> b.path("/fapi/v1/depth").queryParam("symbol", symbol)
+                        .queryParam("limit", 10).build())
+                .retrieve().bodyToMono(JsonNode.class).timeout(Duration.ofSeconds(6));
+    }
+
     /**
      * Fetch historical candles for a symbol and timeframe.
      * Automatically paginates to fetch the full date range.
@@ -52,9 +59,16 @@ public class BinanceHistoricalClient {
      * @return List of Candle objects, chronologically ordered
      */
     public List<Candle> fetchCandles(String symbol, String interval, LocalDate from, LocalDate to) {
+        return fetchCandles(symbol, interval, from.atStartOfDay(ZoneOffset.UTC).toInstant(),
+                to.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant());
+    }
+
+    /** Fetch only bars fully closed by the requested cutoff. Binance timestamps are bar opens. */
+    public List<Candle> fetchCandles(String rawSymbol, String interval, Instant from, Instant to) {
+        String symbol = toBinanceSymbol(rawSymbol);
         TimeFrame tf = mapInterval(interval);
-        long startMs = from.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli();
-        long endMs = to.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli();
+        long startMs = from.toEpochMilli();
+        long endMs = Math.min(to.toEpochMilli(), Instant.now().toEpochMilli());
         long intervalMs = tf.getMinutes() * 60_000L;
 
         List<Candle> allCandles = new ArrayList<>();
@@ -71,7 +85,7 @@ public class BinanceHistoricalClient {
                         .queryParam("symbol", symbol)
                         .queryParam("interval", interval)
                         .queryParam("startTime", cursorFinal)
-                        .queryParam("endTime", endMs)
+                        .queryParam("endTime", endMs - 1)
                         .queryParam("limit", MAX_CANDLES_PER_REQUEST)
                         .build())
                     .retrieve()
@@ -90,6 +104,7 @@ public class BinanceHistoricalClient {
 
                 for (JsonNode row : rows) {
                     long openTime = row.get(0).asLong();
+                    if (openTime < startMs || openTime + intervalMs > endMs) continue;
                     double open = row.get(1).asDouble();
                     double high = row.get(2).asDouble();
                     double low = row.get(3).asDouble();
@@ -104,6 +119,7 @@ public class BinanceHistoricalClient {
 
                 // Move cursor past last candle
                 long lastTime = rows.get(rows.size() - 1).get(0).asLong();
+                if (lastTime < cursor) break;
                 cursor = lastTime + intervalMs;
 
                 log.debug("Fetched {} candles, total so far: {}, cursor at {}",
@@ -132,17 +148,6 @@ public class BinanceHistoricalClient {
      */
     public List<Candle> fetch15mCandles(String symbol, LocalDate from, LocalDate to) {
         return fetchCandles(symbol, "15m", from, to);
-    }
-
-    /**
-     * Unified fetcher with Instant parameters. Supports 15m/1h/4h.
-     * Used by the gap-filler scheduler to fetch recent data.
-     */
-    public List<Candle> fetchCandles(String symbol, String timeframe,
-                                      Instant since, Instant until) {
-        LocalDate fromDate = LocalDate.ofInstant(since, ZoneOffset.UTC);
-        LocalDate toDate = LocalDate.ofInstant(until, ZoneOffset.UTC);
-        return fetchCandles(symbol, timeframe, fromDate, toDate);
     }
 
     /**
@@ -199,7 +204,7 @@ public class BinanceHistoricalClient {
             case "15m" -> TimeFrame.M15;
             case "1h" -> TimeFrame.H1;
             case "4h" -> TimeFrame.H4;
-            default -> TimeFrame.M15;
+            default -> throw new IllegalArgumentException("Unsupported interval: " + interval);
         };
     }
 }

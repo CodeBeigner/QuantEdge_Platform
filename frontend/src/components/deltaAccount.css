@@ -1,0 +1,16 @@
+.qe-account { max-width: 52rem; }
+.qe-account h2 { font: 600 1.5rem var(--font-display); }
+.qe-account h3 { font-weight: 600; margin: 1.4rem 0 .5rem; }
+.qe-account p { color: var(--on-surface-variant); margin: .65rem 0; }
+.qe-account [role=alert] { color: var(--error); }
+.account-note, .account-environment { display: block; padding: .8rem 1rem; border-radius:.35rem; border-left: 3px solid var(--primary); background: var(--surface); }
+.qe-account form { display: grid; gap: 1rem; max-width: 30rem; }
+.qe-account label { display: grid; gap: .4rem; }
+.qe-account input { padding: .65rem; border: 1px solid var(--outline-variant); border-radius: .3rem; background: var(--surface); }
+.qe-account button { padding: .55rem .9rem; border: 1px solid var(--outline-variant); border-radius: .35rem; width: fit-content; cursor: pointer; }
+.qe-account button:disabled { opacity: .5; }
+.account-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin: .8rem 0; }
+.account-table { overflow-x: auto; }
+.account-table table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.account-table th, .account-table td { text-align: right; padding: .55rem; border-bottom: 1px solid var(--outline-variant); }
+.account-table th:first-child { text-align: left; }
