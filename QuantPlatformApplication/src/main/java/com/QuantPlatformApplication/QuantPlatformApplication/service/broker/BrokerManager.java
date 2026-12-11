@@ -27,7 +27,7 @@ public class BrokerManager {
         this.activeBroker = adapters.stream()
                 .filter(a -> "PAPER".equals(a.getName()))
                 .findFirst()
-                .orElse(adapters.get(0));
+                .orElseThrow(() -> new IllegalStateException("Paper broker is required"));
     }
 
     @PostConstruct

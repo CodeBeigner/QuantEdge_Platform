@@ -18,6 +18,7 @@ import lombok.Getter;
 @Getter
 @Builder
 public class BacktestConfig {
+    @Builder.Default private final String symbol = "BTCUSD";
     @Builder.Default private final double initialCapital = 500;
     @Builder.Default private final double slippageBps = 5.0;        // 5 bps per side
     @Builder.Default private final double makerFeePct = 0.0003;     // 3 bps

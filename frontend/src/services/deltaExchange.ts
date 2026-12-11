@@ -14,7 +14,10 @@ const PRODUCTION_PROXY = '/delta-prod';
 const TESTNET_WS = 'wss://cdn-ind.testnet.deltaex.org/v2/ws';
 const PRODUCTION_WS = 'wss://api.india.delta.exchange/v2/ws';
 
+export const liveExecutionEnabled = import.meta.env.VITE_ENABLE_LIVE_EXECUTION === 'true';
+
 function getConfig() {
+  if (!liveExecutionEnabled) return {};
   try {
     return JSON.parse(localStorage.getItem('delta_exchange_config') || '{}');
   } catch {
@@ -57,6 +60,7 @@ async function deltaRequest<T>(
   body?: unknown,
   auth = false,
 ): Promise<T> {
+  if (auth && !liveExecutionEnabled) throw new Error('Broker execution is disabled');
   const cfg = getConfig();
   const proxyBase = getProxyBase();
   const queryString = params ? '?' + new URLSearchParams(params).toString() : '';
@@ -268,11 +272,12 @@ export const deltaApi = {
   getConfig,
 
   saveConfig: (apiKey: string, apiSecret: string, useTestnet = true) => {
+    if (!liveExecutionEnabled) throw new Error('Broker credentials are disabled');
     localStorage.setItem('delta_exchange_config', JSON.stringify({ apiKey, apiSecret, useTestnet }));
   },
 
   clearConfig: () => {
-    localStorage.removeItem('delta_exchange_config');
+    if (liveExecutionEnabled) localStorage.removeItem('delta_exchange_config');
   },
 
   // ─── Public Endpoints ───

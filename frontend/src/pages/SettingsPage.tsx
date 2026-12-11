@@ -1,3 +1,4 @@
+import { liveExecutionEnabled } from '@/services/deltaExchange';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -755,7 +756,7 @@ export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<TabKey>('delta');
 
   const tabContent: Record<TabKey, React.ReactNode> = {
-    delta:     <DeltaTab />,
+    delta:     liveExecutionEnabled ? <DeltaTab /> : <p>Broker credentials are disabled in paper mode.</p>,
     telegram:  <TelegramTab />,
     execution: <ExecutionTab />,
     system:    <SystemTab />,

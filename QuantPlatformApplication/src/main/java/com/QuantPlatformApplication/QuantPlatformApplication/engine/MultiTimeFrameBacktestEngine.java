@@ -28,16 +28,8 @@ public class MultiTimeFrameBacktestEngine {
     private final CandleAggregator candleAggregator;
     private final IndicatorCalculator indicatorCalculator;
     private final TradeRiskEngine tradeRiskEngine;
-    private final com.QuantPlatformApplication.QuantPlatformApplication.client.MLMetaClient mlMetaClient;
 
-    // Minimum 15m candles needed before evaluation starts:
-    // 4h candle = 16 x 15m, indicator min = 50 candles of 4h => need 50*16=800
-    // But that's too many. Practically: need enough 15m for aggregation + indicator calc.
-    // 4h needs 16 x 15m per candle, and IndicatorCalculator needs 50 candles minimum.
-    // So we need at least 50 * 16 = 800 for 4h indicators. BUT we use a sliding window
-    // of up to 500 15m candles. With 500 15m candles: 500/16 = 31 4h candles (not enough for 50).
-    // So 4h indicators will be null until we have enough. We still evaluate if 15m/1h are available.
-    // We require at least 64 candles (4 * 16) before starting to evaluate.
+    // Warm up all three indicator timeframes before evaluating the first signal.
     private static final int MIN_CANDLES_BEFORE_EVAL = 960;
     private static final int MAX_WINDOW_SIZE = 960;
     private static final int EVAL_INTERVAL = 4; // evaluate every 4th candle (1 hour equivalent)
@@ -49,6 +41,9 @@ public class MultiTimeFrameBacktestEngine {
     public MultiTimeFrameBacktestResult run(List<MultiTimeFrameStrategy> strategies,
                                              List<Candle> candles15m,
                                              BacktestConfig config) {
+        if (config.isUseMetaFilter() || config.getRiskParameters().isUseMetaFilter()) {
+            throw new IllegalArgumentException("Historical ML scoring requires an as-of model and feature snapshot");
+        }
         // Initialize state
         double balance = config.getInitialCapital();
         double peakEquity = balance;
@@ -200,7 +195,7 @@ public class MultiTimeFrameBacktestEngine {
 
             // Build MultiTimeFrameData
             MultiTimeFrameData data = MultiTimeFrameData.builder()
-                .symbol("BTCUSD")
+                .symbol(config.getSymbol())
                 .currentPrice(currentCandle.close())
                 .currentVolume(currentCandle.volume())
                 .candles15m(new ArrayList<>(window15m))
@@ -215,7 +210,7 @@ public class MultiTimeFrameBacktestEngine {
 
             // Run each strategy
             for (MultiTimeFrameStrategy strategy : strategies) {
-                String posKey = strategy.getName() + "|" + "BTCUSD";
+                String posKey = strategy.getName() + "|" + config.getSymbol();
 
                 // Skip if already have position for this strategy+symbol
                 if (openPositions.containsKey(posKey)) {
@@ -255,34 +250,6 @@ public class MultiTimeFrameBacktestEngine {
                         : SlippageModel.applyToSell(entryPrice, config.getSlippageBps());
                     double slippageAmount = Math.abs(slippedEntry - entryPrice);
                     totalSlippage += slippageAmount * riskResult.getPositionSize();
-
-                    // Plan 3: optional meta-labeler veto.
-                    if (config.isUseMetaFilter()) {
-                        String sym = config.getMetaSymbol();
-                        if (sym == null || sym.isEmpty()) {
-                            throw new IllegalStateException(
-                                "useMetaFilter=true requires config.metaSymbol to be set");
-                        }
-                        try {
-                            var resp = mlMetaClient.predictMeta(
-                                    sym,
-                                    isLong ? "LONG" : "SHORT",
-                                    slippedEntry,
-                                    0.02,
-                                    0.01
-                            );
-                            if (resp.metaProb() < config.getMetaThreshold()) {
-                                log.info("Meta veto: {} {} prob {} < threshold {}",
-                                        sym, isLong ? "LONG" : "SHORT",
-                                        resp.metaProb(), config.getMetaThreshold());
-                                continue; // skip to next strategy
-                            }
-                        } catch (IllegalStateException ise) {
-                            throw ise; // misconfigured — fail loud
-                        } catch (Exception e) {
-                            log.warn("Meta filter unreachable, proceeding without veto: {}", e.getMessage());
-                        }
-                    }
 
                     // Apply entry fee
                     double entryNotional = slippedEntry * riskResult.getPositionSize();

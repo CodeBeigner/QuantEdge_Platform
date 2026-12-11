@@ -9,3 +9,7 @@ Evaluate one candidate, BTCUSDT USD-M perpetual daily trend (60-day mean, long o
 Require positive after-cost returns in at least three of four annual folds, and at least 30 out-of-sample decision days in each HMM state. Require aggregate Calmar at least 1 and strictly higher than holding. A Calmar of 1 asks for annualized growth at least equal to the largest observed drawdown. Both neighboring parameters must also clear the Calmar hurdle and beat holding. Require the worst drawdown among 2,000 seeded 365-day block-bootstrap paths to be at most 35%. That loss requires about 54% growth to recover. These are screening choices for a paper prototype. Report every gate, failure and sample limitation.
 
 Use one compute thread for the benchmark and four workers for archive retrieval. Reject timing samples when thermal pressure is reported or one-minute load exceeds half the logical cores. Record hardware and load with the output. Keep all archives and dependencies in the checkout.
+
+## Isolate broker credentials and historical scoring
+
+The baseline registered two external broker adapters by default and the browser could load stored Delta keys. Their registration or browser use now requires explicit opt-in. The Java replay rejects historical ML scoring until the model and features support an as-of timestamp. The baseline fee fixture had 500 bars against a 960-bar warmup. A seeded 1,450-bar fixture now reaches fills and exercises the fee assertion.
