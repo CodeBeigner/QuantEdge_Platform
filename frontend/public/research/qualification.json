@@ -1,0 +1,141 @@
+{
+  "strategy": "BTC perpetual \u00b7 regime-filtered trend",
+  "symbol": "BTCUSDT",
+  "start": "2022-01-01",
+  "end_exclusive": "2026-01-01",
+  "qualified": false,
+  "gates": {
+    "walk_forward": false,
+    "monte_carlo": false,
+    "calmar": false,
+    "stability": false
+  },
+  "candidate": {
+    "days": 60,
+    "net_return": -0.15902538455470927,
+    "cagr": -0.04237445670543716,
+    "max_drawdown": 0.44324413626878034,
+    "calmar": -0.09560071580899959,
+    "fills": 252,
+    "fees": 0.11522176776184775,
+    "funding": 0.11967028485911388,
+    "slippage": 0.11522181553395625
+  },
+  "holding": {
+    "net_return": 0.4869896739136583,
+    "cagr": 0.10427435926034079,
+    "max_drawdown": 0.6946697705187954,
+    "calmar": 0.1501063723882303,
+    "fills": 2,
+    "fees": 0.0014266718633099435,
+    "funding": 0.36592688109278776,
+    "slippage": 0.0014268858058379438
+  },
+  "neighbors": [
+    {
+      "days": 45,
+      "net_return": 0.07211796548659133,
+      "cagr": 0.017561445039451007,
+      "max_drawdown": 0.4169400153784756,
+      "calmar": 0.04211983592774053,
+      "fills": 250,
+      "fees": 0.13621191840468694,
+      "funding": 0.1344969394916596,
+      "slippage": 0.13621203816438734
+    },
+    {
+      "days": 75,
+      "net_return": -0.1615410873489872,
+      "cagr": -0.043091424975971515,
+      "max_drawdown": 0.42840492254144547,
+      "calmar": -0.1005857372514264,
+      "fills": 264,
+      "fees": 0.11334037497567935,
+      "funding": 0.11186528902140423,
+      "slippage": 0.11334041922691641
+    }
+  ],
+  "folds": [
+    {
+      "year": 2022,
+      "regimes": {
+        "sideways": 322,
+        "bear": 23,
+        "bull": 20
+      },
+      "net_return": -0.4420965699117604,
+      "holding_return": -0.6769156265456091
+    },
+    {
+      "year": 2023,
+      "regimes": {
+        "sideways": 216,
+        "bull": 120,
+        "bear": 29
+      },
+      "net_return": 0.9354006453394963,
+      "holding_return": 1.5264711686240409
+    },
+    {
+      "year": 2024,
+      "regimes": {
+        "bear": 212,
+        "bull": 113,
+        "sideways": 41
+      },
+      "net_return": -0.11790312134958036,
+      "holding_return": 1.116986640456798
+    },
+    {
+      "year": 2025,
+      "regimes": {
+        "bear": 228,
+        "bull": 109,
+        "sideways": 28
+      },
+      "net_return": -0.11704882551447826,
+      "holding_return": -0.13948283916921778
+    }
+  ],
+  "stress": {
+    "paths": 2000,
+    "horizon_days": 365,
+    "block_days": 7,
+    "seed": 42,
+    "worst_drawdown": 0.6333388895158106,
+    "p99_drawdown": 0.5351969916993026
+  },
+  "archive_manifest_sha256": "2b68e85831751994792e146cf8e271dec0ec0cfb34aebe988ad82f8ea435efe6",
+  "fee_bps_per_side": 5,
+  "slippage_bps_per_side": 5,
+  "capital_basis_usd": 1,
+  "observations": 4384,
+  "regime_days": {
+    "sideways": 607,
+    "bear": 492,
+    "bull": 362
+  },
+  "versions": {
+    "numpy": "1.26.4",
+    "scipy": "1.13.1",
+    "hmmlearn": "0.3.3",
+    "scikit-learn": "1.6.1",
+    "python": "3.9.6"
+  },
+  "measurement": {
+    "machine": {
+      "cpu": "Apple M4 Pro",
+      "physical_cores": 14,
+      "logical_cores": 14,
+      "ram_gib": 48.0,
+      "os": "27.2.1",
+      "load_1m": 2.3515625,
+      "thermal_state": 0
+    },
+    "max_load_1m": 2.3515625,
+    "max_thermal_state": 0,
+    "samples": 2,
+    "seconds": 0.10900016699999981,
+    "recorded_utc": "2026-12-11T16:39:06.787147+00:00"
+  }
+}

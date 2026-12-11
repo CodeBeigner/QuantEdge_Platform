@@ -16,6 +16,7 @@ import NotificationPanel from '@/components/layout/NotificationPanel';
 
 import { AuthPage } from '@/pages/AuthPage';
 import { FirmSetupPage } from '@/pages/FirmSetupPage';
+import AgentsPage from '@/pages/AgentsPage';
 import DashboardPage from '@/pages/DashboardPage';
 import { StrategiesPage } from '@/pages/StrategiesPage';
 import { BacktestPage } from '@/pages/BacktestPage';
@@ -129,9 +130,11 @@ export default function App() {
       />
       <Routes>
         <Route path="/auth" element={<AuthPage />} />
+        <Route path="/" element={<DashboardPage />} />
+        <Route path="/dashboard" element={<DashboardPage />} />
         <Route element={<ProtectedRoute />}>
           <Route path="/firm-setup" element={<FirmSetupPage />} />
-          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/agents" element={<AgentsPage />} />
           <Route path="/trade" element={<TradePage />} />
           <Route path="/strategies" element={<StrategiesPage />} />
           <Route path="/backtest" element={<BacktestPage />} />
@@ -140,7 +143,6 @@ export default function App() {
           <Route path="/risk" element={<RiskPage />} />
           <Route path="/risk-dashboard" element={<RiskDashboardPage />} />
           <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>
       </Routes>

@@ -21,3 +21,7 @@ The old scheduler supplied zero exposure, zero daily realized loss and an empty 
 ## Persist a fractional system fill once
 
 A PostgreSQL lifecycle test exposed a missing foreign-key owner for system paper trades. The automated router also rounded fractional contracts in the manual order book and could log a fill after rejection. Reserve a non-login ledger owner in migration V24, and use the fractional trade log as the single simulated book for the scheduler. Its integration test opens 0.01 contracts, rejects a duplicate signal and restores a 495 balance after a 5 loss. Stops take precedence if a completed post-entry candle touches both barriers. The manual order API remains a separate book.
+
+## Publish the failed candidate and keep the research lab separate
+
+The checksum-verified grid required 191 public archives, including eight daily mark files to recover 24 missing monthly rows. Two evaluations reproduced all financial results. On the 14-core Apple M4 Pro with 48 GiB RAM, the retained evaluation took 0.109 seconds after loading inputs, with nominal thermal state. Candidate Calmar was −0.096 versus 0.150 for holding. Worst simulated drawdown was 63.33%. Show the failure on the public dashboard and preserve the full evidence download. The authenticated agent lab no longer attaches a shared BTC backtest to an individual agent.
