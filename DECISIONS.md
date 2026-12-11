@@ -63,3 +63,11 @@ A cached partial range triggers a public-market fallback. A remaining gap blocks
 ## Verify the workspace routes and error states
 
 The sidebar, command palette and narrow-screen navigation share ten destinations. Reads can retry transient network failures. A write with a lost response is sent once. On Apple M4 Pro, 14 cores and 48 GiB RAM, 22 isolated frontend tests covered route rendering, keyboard navigation, sign-in redirection, risk editing, delayed chart responses, data-service failures and backtest percentages. The tests use synthetic inputs and a simulated DOM. Visual rendering on the operator’s screen remains unverified.
+
+## Share navigation and chart the qualification evidence
+
+Use one navigation layout on all ten workspace destinations and plot the four measured annual returns on a common scale. The downloadable report and the dashboard both show zero of four qualification gates passed. The production entry bundle is 101.19 kB gzip on Apple M4 Pro, 14 cores, 48 GiB RAM.
+
+## Check trading screens at narrow and desktop widths
+
+Use wrapping controls, scrollable data tables and full-height expanded trade details. On Apple M4 Pro, 14 cores, 48 GiB RAM, isolated Chromium rendered all 12 routes at 320, 390 and 1360 pixels wide. Twelve additional checks covered the ledger, trade log, portfolio risk and settings with a populated fixture. Across 48 checks there were zero uncaught page errors or horizontal page overflows. The 25 frontend regression tests and lint passed. Account, market and portfolio responses were fixtures. Qualification used the checked-in evidence.
