@@ -64,7 +64,7 @@ public class TradeLogController {
         dto.put("takeProfitPrice", bdToDouble(tl.getTakeProfitPrice()));
         dto.put("positionSize", bdToDouble(tl.getPositionSize()));
         dto.put("effectiveLeverage", bdToDouble(tl.getEffectiveLeverage()));
-        dto.put("confidence", bdToDouble(tl.getConfidence()));
+        dto.put("confidence", tl.getConfidence());
         dto.put("explanation", tl.getExplanation());
         dto.put("outcome", toFrontendOutcome(tl));
         dto.put("status", tl.getStatus());
@@ -97,7 +97,11 @@ public class TradeLogController {
             double entry = bdToDouble(tl.getEntryPrice());
             double risk = Math.abs(entry - bdToDouble(tl.getStopLossPrice())) * bdToDouble(tl.getPositionSize());
             out.put("pnl", pnlN.doubleValue());
-            out.put("rMultiple", risk > 0 ? pnlN.doubleValue() / risk : 0.0);
+            if (raw.get("realized_r") instanceof Number netR) {
+                out.put("rMultiple", netR.doubleValue());
+                out.put("exitReason", result);
+                out.put("result", pnlN.doubleValue() > 0 ? "WIN" : pnlN.doubleValue() < 0 ? "LOSS" : "FLAT");
+            } else out.put("rMultiple", risk > 0 ? pnlN.doubleValue() / risk : 0.0);
         }
         Object exit = raw.get("exit_price");
         if (exit instanceof Number exitN) out.put("exitPrice", exitN.doubleValue());

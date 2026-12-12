@@ -146,7 +146,7 @@ const PARAMS: ParamRow[] = [
   { key: 'maxDrawdownPct', label: 'Max drawdown', suffix: '%', decimals: 0, step: 1 },
   { key: 'maxConcurrentPositions', label: 'Max positions', suffix: '', decimals: 0, step: 1 },
   { key: 'maxStopDistancePct', label: 'Max stop distance', suffix: '%', decimals: 1, step: 0.1 },
-  { key: 'minRiskRewardRatio', label: 'Min R:R ratio', suffix: '', decimals: 1, step: 0.1 },
+  { key: 'minRiskRewardRatio', label: 'Min reward/risk (auto ≥ 3)', suffix: '', decimals: 1, step: 0.1 },
   { key: 'feeImpactThreshold', label: 'Fee threshold', suffix: '%', decimals: 0, step: 5 },
 ];
 

@@ -2,12 +2,16 @@ package com.QuantPlatformApplication.QuantPlatformApplication.service.quotes;
 
 /** A long-only research hypothesis. Require persistent bid pressure and a subsequent executable quote. */
 final class QuoteSignal {
+    private final double minimumImbalance;
+    QuoteSignal() { this(.65); }
+    QuoteSignal(double minimumImbalance) { this.minimumImbalance = minimumImbalance; }
+
     private long firstEventMs;
     private int streak;
     private boolean pending;
 
     boolean evaluate(BookQuote quote) {
-        if (quote.imbalance() < 0.65 || (quote.ask() - quote.bid()) / quote.bid() > 0.0002) {
+        if (quote.imbalance() < minimumImbalance || (quote.ask() - quote.bid()) / quote.bid() > 0.0002) {
             reset();
             return false;
         }

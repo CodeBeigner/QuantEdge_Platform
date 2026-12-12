@@ -20,6 +20,12 @@ public class TradeRiskEngine {
                                     double currentExposure, double dailyRealizedLoss,
                                     Set<String> openPositionSymbols, RiskParameters params) {
 
+        return evaluate(request, currentBalance, peakEquity, currentExposure, dailyRealizedLoss, openPositionSymbols, params, Double.POSITIVE_INFINITY);
+    }
+
+    public RiskCheckResult evaluate(TradeRequest request, double currentBalance, double peakEquity,
+                                    double currentExposure, double dailyRealizedLoss,
+                                    Set<String> openPositionSymbols, RiskParameters params, double sizeLimit) {
         // Early guards: non-tradeable action, invalid balance/equity, invalid prices
         if (!Double.isFinite(currentBalance) || !Double.isFinite(peakEquity)
                 || !Double.isFinite(currentExposure) || currentExposure < 0
@@ -53,8 +59,8 @@ public class TradeRiskEngine {
         }
 
         // CHECK 1: Position sizing
-        double riskAmount = currentBalance * params.getRiskPerTradePct();
-        double positionSize = riskAmount / stopDistance;
+        double positionSize = Math.min(sizeLimit, currentBalance * params.getRiskPerTradePct() / stopDistance);
+        double riskAmount = positionSize * stopDistance;
         double notionalValue = positionSize * request.getEntryPrice();
 
         if (!Double.isFinite(notionalValue) || notionalValue <= 0 || !Double.isFinite(riskAmount)) {

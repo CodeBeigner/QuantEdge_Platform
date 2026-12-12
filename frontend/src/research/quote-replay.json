@@ -1,0 +1,177 @@
+{
+  "windows": {
+    "2023-09-12": {
+      "quotes": 3404282,
+      "holdingNet": 2.5420732,
+      "trades": 13,
+      "wins": 6,
+      "net": 0.2490889000000001
+    },
+    "2023-10-12": {
+      "quotes": 3824880,
+      "holdingNet": -0.3308722,
+      "trades": 1,
+      "wins": 0,
+      "net": -0.3571264
+    },
+    "2023-11-12": {
+      "quotes": 2279912,
+      "holdingNet": -0.13701255,
+      "trades": 4,
+      "wins": 0,
+      "net": -1.0248435
+    },
+    "2023-12-12": {
+      "quotes": 5175935,
+      "holdingNet": 2.07563205,
+      "trades": 12,
+      "wins": 6,
+      "net": -0.1140863500000001
+    },
+    "2024-01-12": {
+      "quotes": 8166338,
+      "holdingNet": -0.9236343,
+      "trades": 17,
+      "wins": 6,
+      "net": -2.6614118999999996
+    },
+    "2024-02-12": {
+      "quotes": 11488036,
+      "holdingNet": -0.2328858,
+      "trades": 6,
+      "wins": 2,
+      "net": -0.16685650000000002
+    }
+  },
+  "variants": {
+    "base": {
+      "trades": 53,
+      "wins": 20,
+      "winRate": 0.37735849056603776,
+      "net": -4.07523575,
+      "fees": 5.107735749999999,
+      "meanR": -0.10229596624528302,
+      "averageWinLoss": 0.8150985753410664,
+      "exitCounts": {
+        "TIME": 51,
+        "END": 2
+      }
+    },
+    "lower": {
+      "trades": 53,
+      "wins": 20,
+      "winRate": 0.37735849056603776,
+      "net": -4.04921795,
+      "fees": 5.107717949999999,
+      "meanR": -0.10155824462264151,
+      "averageWinLoss": 0.8177402813416719,
+      "exitCounts": {
+        "TIME": 51,
+        "END": 2
+      }
+    },
+    "higher": {
+      "trades": 53,
+      "wins": 20,
+      "winRate": 0.37735849056603776,
+      "net": -4.06407775,
+      "fees": 5.107777749999999,
+      "meanR": -0.102018841,
+      "averageWinLoss": 0.8197578535209156,
+      "exitCounts": {
+        "TIME": 51,
+        "END": 2
+      }
+    },
+    "delay": {
+      "trades": 53,
+      "wins": 20,
+      "winRate": 0.37735849056603776,
+      "net": -4.081353399999999,
+      "fees": 5.107753399999999,
+      "meanR": -0.10225130935849057,
+      "averageWinLoss": 0.8133381569969059,
+      "exitCounts": {
+        "TIME": 51,
+        "END": 2
+      }
+    }
+  },
+  "sessionBootstrap": {
+    "paths": 2000,
+    "seed": 42,
+    "p99Drawdown": 0.020782098199999766,
+    "worstDrawdown": 0.027701735999999588,
+    "winRateInterval": [
+      0.25,
+      0.45
+    ]
+  },
+  "holdingNet": 2.9933004,
+  "holdout": {
+    "windows": {
+      "2024-03-05": {
+        "quotes": 8941939,
+        "holdingNet": -1.76520315,
+        "trades": 24,
+        "wins": 8,
+        "net": -2.9204585499999993
+      },
+      "2024-03-12": {
+        "quotes": 4320949,
+        "holdingNet": -0.15141035,
+        "trades": 14,
+        "wins": 5,
+        "net": -0.65801275
+      },
+      "2024-03-19": {
+        "quotes": 9302063,
+        "holdingNet": -3.20933985,
+        "trades": 24,
+        "wins": 10,
+        "net": -3.35178825
+      }
+    },
+    "variants": {
+      "base": {
+        "trades": 62,
+        "wins": 23,
+        "winRate": 0.3709677419354839,
+        "net": -6.930259549999998,
+        "fees": 4.21155955,
+        "meanR": -0.2326346724032258,
+        "averageWinLoss": 0.6833274977400422,
+        "exitCounts": {
+          "TIME": 42,
+          "SL": 18,
+          "END": 2
+        }
+      },
+      "two_hour": {
+        "trades": 26,
+        "wins": 5,
+        "winRate": 0.19230769230769232,
+        "net": -7.187899300000001,
+        "fees": 1.7608993000000004,
+        "meanR": -0.5765085961538462,
+        "averageWinLoss": 0.9786200628945961,
+        "exitCounts": {
+          "SL": 19,
+          "TIME": 4,
+          "END": 3
+        }
+      }
+    },
+    "sessionBootstrap": {
+      "paths": 2000,
+      "seed": 42,
+      "p99Drawdown": 0.021306631955821942,
+      "worstDrawdown": 0.021306631955821942,
+      "winRateInterval": [
+        0.3333333333333333,
+        0.4166666666666667
+      ]
+    },
+    "holdingNet": -5.12595335
+  }
+}

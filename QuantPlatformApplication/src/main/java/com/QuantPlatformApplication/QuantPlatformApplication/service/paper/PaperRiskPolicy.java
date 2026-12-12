@@ -51,7 +51,8 @@ public class PaperRiskPolicy {
             .maxDrawdownPct(config.getMaxDrawdownPct().doubleValue())
             .maxConcurrentPositions(config.getMaxConcurrentPositions())
             .maxStopDistancePct(config.getMaxStopDistancePct().doubleValue())
-            .minRiskRewardRatio(config.getMinRiskRewardRatio().doubleValue())
+            .minRiskRewardRatio("AUTONOMOUS".equals(config.getExecutionMode())
+                ? Math.max(3, config.getMinRiskRewardRatio().doubleValue()) : config.getMinRiskRewardRatio().doubleValue())
             .feeImpactThreshold(config.getFeeImpactThreshold().doubleValue())
             .build();
     }

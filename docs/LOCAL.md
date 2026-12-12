@@ -26,7 +26,7 @@ The minimum stack includes the React build, Spring Boot, PostgreSQL and Redis. M
 
 ## Starting a quote-driven paper session
 
-Open **Paper trading → Quote-driven session** as the workspace operator. With BTCUSDT quotes arriving, click **Start paper trading** once. The server evaluates usable public Binance USD-M futures book updates while armed, even after you close the tab. A click arms the strategy. Its entry signal, the workspace entry switch, automatic paper routing and risk limits determine whether it opens a position. The local launcher enables the feed in either startup mode. Scheduled candle strategies still require `--research-paper`.
+Open **Paper trading → Quote-driven session** as the workspace operator. With BTCUSDT quotes arriving, click **Start paper trading** once. The server evaluates usable public Binance USD-M futures book updates while armed, even after you close the tab. A click arms the strategy. Its entry signal, the workspace entry switch, automatic paper routing and risk limits determine whether it opens a position. The local launcher enables the feed in either startup mode. The quote engine starts at a 3R after-cost target and waits for three completed rising UTC minute closes. A build during a running session takes effect on the next launcher restart. Scheduled candle strategies still require `--research-paper`.
 
 **Stop paper trading** disarms this quote strategy and closes its open position at the next sufficiently sized, fresh bid. Check for **Disarmed · Flat**. While the feed is unavailable, an open position can remain pending. To pause the separate candle strategies as well, use the workspace entry switch. A server restart always disarms the quote strategy and recovers any open quote position for exit.
 
